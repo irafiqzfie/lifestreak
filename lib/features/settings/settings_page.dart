@@ -249,8 +249,15 @@ class _AccountSection extends ConsumerStatefulWidget {
 }
 
 class _AccountSectionState extends ConsumerState<_AccountSection> {
+  final _password = TextEditingController();
   bool _asking = false, _busy = false;
   String? _problem;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    super.dispose();
+  }
 
   Future<void> _run(Future<void> Function() action, String problem) async {
     setState(() {
@@ -261,7 +268,18 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
       await action();
     } catch (error) {
       debugPrint('$problem $error');
-      if (mounted) setState(() => _problem = problem);
+      if (mounted) {
+        setState(
+          () => _problem = switch (error) {
+            AccountProblem.wrongDetails => 'That password isn’t right.',
+            AccountProblem.tooManyTries =>
+              'Too many tries. Please wait a few minutes.',
+            AccountProblem.offline =>
+              'You seem to be offline. Please try again later.',
+            _ => problem,
+          },
+        );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -269,7 +287,7 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
 
   Future<void> _delete() async {
     // The account goes first, so a failure leaves everything as it was.
-    await ref.read(accountServiceProvider)!.deleteAccount();
+    await ref.read(accountServiceProvider)!.deleteAccount(_password.text);
     await ref.read(habitsProvider.notifier).clear();
     await ref.read(settingsProvider.notifier).setWelcomed(false);
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
@@ -368,9 +386,15 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                       const SizedBox(height: 12),
                       const Text(
                         'Your account and all your habits will be '
-                        'deleted. This can’t be undone.',
+                        'deleted. This can’t be undone. Enter your password '
+                        'to go ahead.',
                       ),
-                      const SizedBox(height: 12),
+                      AccountField(
+                        label: 'Password',
+                        controller: _password,
+                        secret: true,
+                      ),
+                      const SizedBox(height: 16),
                       BigButton(
                         _busy ? 'Deleting' : 'Delete account for good',
                         color: Palette.danger,
@@ -378,8 +402,9 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                             ? null
                             : () => _run(
                                 _delete,
-                                'Your account couldn’t be deleted. '
-                                'Nothing was removed.',
+                                'Your account couldn’t be deleted completely. '
+                                'The habits on this device are still here. '
+                                'Please try again.',
                               ),
                       ),
                       BigButton(
@@ -387,7 +412,11 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                         quiet: true,
                         onTap: _busy
                             ? null
-                            : () => setState(() => _asking = false),
+                            : () => setState(() {
+                                _asking = false;
+                                _problem = null;
+                                _password.clear();
+                              }),
                       ),
                     ],
                   ],

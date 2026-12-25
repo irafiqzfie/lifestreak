@@ -5,8 +5,8 @@
 - New design for every screen
 - Scores are now the number of habits done, as the PRD says (they were 0 to 3 for each day)
 - The app opens without an account; signing in is optional
-- Syncing between devices through Supabase, for people who sign in
-- Deleting an account no longer writes the request, with its sign-in token, to the server log
+- Accounts moved from Supabase to Firebase, with an email and password instead of an emailed link
+- Syncing between devices, for people who sign in
 - Removed the sample Friends screen and the earlier sync code that had no server (see README)
 - Now needs Flutter 3.50, iOS 15
 

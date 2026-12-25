@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,7 +7,7 @@ import '../../core/widgets.dart';
 import '../settings/settings_controller.dart';
 import 'account_service.dart';
 
-/// Asks for an email address and sends a sign-in link to it.
+/// Signs in or creates an account with an email address and a password.
 class SignInPage extends ConsumerStatefulWidget {
   const SignInPage({super.key});
 
@@ -20,42 +21,78 @@ class SignInPage extends ConsumerStatefulWidget {
 
 class _SignInPageState extends ConsumerState<SignInPage> {
   static final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]{2,}$');
+  static const _shortest = 8;
 
-  final _email = TextEditingController();
-  bool _sending = false;
-  String? _sentTo, _problem;
+  final _email = TextEditingController(), _password = TextEditingController();
+  bool _creating = false, _busy = false;
+  String? _emailProblem, _passwordProblem, _note;
 
   @override
   void dispose() {
     _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
-    final email = _email.text.trim();
-    if (_sending) return;
-    if (!_emailShape.hasMatch(email)) {
-      setState(() => _problem = 'That doesn’t look like an email address.');
-      return;
-    }
+  void _switch() => setState(() {
+    _creating = !_creating;
+    _emailProblem = _passwordProblem = _note = null;
+  });
+
+  Future<void> _run(Future<void> Function(String email) action) async {
+    if (_busy) return;
     setState(() {
-      _sending = true;
-      _problem = null;
+      _busy = true;
+      _emailProblem = _passwordProblem = _note = null;
     });
     try {
-      await ref.read(accountServiceProvider)!.sendLink(email);
-      if (mounted) setState(() => _sentTo = email);
-    } catch (error) {
-      debugPrint('The sign-in link was not sent: $error');
-      if (mounted) {
-        setState(
-          () => _problem = 'The link couldn’t be sent. Please try again later.',
-        );
+      final email = _email.text.trim();
+      if (!_emailShape.hasMatch(email)) {
+        _emailProblem = 'That doesn’t look like an email address.';
+      } else {
+        await action(email);
+      }
+    } on AccountProblem catch (problem) {
+      switch (problem) {
+        case AccountProblem.wrongDetails:
+          _passwordProblem = 'That email and password don’t match.';
+        case AccountProblem.emailTaken:
+          _emailProblem = 'This email already has an account. Try signing in.';
+        case AccountProblem.weakPassword:
+          _passwordProblem = 'Please choose a longer password.';
+        case AccountProblem.tooManyTries:
+          _note = 'Too many tries. Please wait a few minutes.';
+        case AccountProblem.offline:
+          _note = 'You seem to be offline. Please try again later.';
+        case AccountProblem.other:
+          _note = 'That didn’t work. Please try again later.';
       }
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
+
+  Future<void> _submit() => _run((email) async {
+    final service = ref.read(accountServiceProvider)!;
+    final password = _password.text;
+    if (_creating && password.length < _shortest) {
+      _passwordProblem = 'Use at least $_shortest characters.';
+    } else if (password.isEmpty) {
+      _passwordProblem = 'Enter your password.';
+    } else {
+      await (_creating
+          ? service.create(email, password)
+          : service.signIn(email, password));
+      TextInput.finishAutofillContext();
+    }
+  });
+
+  Future<void> _reset() => _run((email) async {
+    await ref.read(accountServiceProvider)!.resetPassword(email);
+    _note =
+        'If $email has an account, a link to choose a new password is on '
+        'its way.';
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -64,57 +101,119 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       ref.read(settingsProvider.notifier).setWelcomed(true);
       Navigator.of(context).popUntil((route) => route.isFirst);
     });
+    return SubPage(
+      title: _creating ? 'Create account' : 'Sign in',
+      children: [
+        const SizedBox(height: 16),
+        Text(
+          _creating ? 'Take your habits anywhere' : 'Welcome back',
+          style: display(28),
+        ),
+        const SizedBox(height: 8),
+        const Text('An account keeps your habits the same on every device.'),
+        const SizedBox(height: 20),
+        AutofillGroup(
+          child: Column(
+            children: [
+              AccountField(
+                label: 'Email',
+                controller: _email,
+                problem: _emailProblem,
+              ),
+              const SizedBox(height: 12),
+              AccountField(
+                label: 'Password',
+                controller: _password,
+                problem: _passwordProblem,
+                secret: true,
+                isNew: _creating,
+                onSubmit: _submit,
+              ),
+            ],
+          ),
+        ),
+        if (_note case final note?)
+          Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: Semantics(liveRegion: true, child: Text(note)),
+          ),
+        const SizedBox(height: 24),
+        BigButton(
+          _busy
+              ? 'One moment'
+              : _creating
+              ? 'Create account'
+              : 'Sign in',
+          onTap: _busy ? null : _submit,
+        ),
+        BigButton(
+          _creating ? 'I already have an account' : 'I’m new here',
+          quiet: true,
+          onTap: _busy ? null : _switch,
+        ),
+        if (!_creating)
+          BigButton(
+            'Forgot your password?',
+            quiet: true,
+            onTap: _busy ? null : _reset,
+          ),
+      ],
+    );
+  }
+}
+
+/// An email or password box.
+class AccountField extends StatelessWidget {
+  const AccountField({
+    super.key,
+    required this.label,
+    required this.controller,
+    this.problem,
+    this.secret = false,
+    this.isNew = false,
+    this.onSubmit,
+  });
+
+  final String label;
+  final TextEditingController controller;
+  final String? problem;
+  final bool secret, isNew;
+  final VoidCallback? onSubmit;
+
+  @override
+  Widget build(BuildContext context) {
     final p = Palette.of(context);
     final line = UnderlineInputBorder(
       borderSide: BorderSide(color: p.text, width: 2.5),
     );
-    return SubPage(
-      title: 'Sign in',
-      children: _sentTo != null
-          ? [
-              const SizedBox(height: 16),
-              Text('Check your email', style: display(28)),
-              const SizedBox(height: 8),
-              Text(
-                'We sent a link to $_sentTo. Open it on this device to sign in.',
-              ),
-              const SizedBox(height: 24),
-              BigButton(
-                'Use a different email',
-                quiet: true,
-                onTap: () => setState(() => _sentTo = null),
-              ),
-            ]
-          : [
-              const SizedBox(height: 16),
-              Text('No password needed', style: display(28)),
-              const SizedBox(height: 8),
-              const Text('We’ll email you a link that signs you in.'),
-              const SizedBox(height: 20),
-              TextField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                autofillHints: const [AutofillHints.email],
-                autocorrect: false,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                style: TextStyle(fontSize: 20, color: p.text),
-                decoration: InputDecoration(
-                  labelText: 'Email',
-                  labelStyle: TextStyle(color: p.muted),
-                  floatingLabelStyle: TextStyle(color: p.muted),
-                  errorText: _problem,
-                  errorMaxLines: 3,
-                  enabledBorder: line,
-                  focusedBorder: line,
-                ),
-              ),
-              const SizedBox(height: 24),
-              BigButton(
-                _sending ? 'Sending' : 'Send me a link',
-                onTap: _sending ? null : _send,
-              ),
-            ],
+    return TextField(
+      controller: controller,
+      obscureText: secret,
+      keyboardType: secret
+          ? TextInputType.visiblePassword
+          : TextInputType.emailAddress,
+      autofillHints: [
+        if (!secret)
+          AutofillHints.email
+        else if (isNew)
+          AutofillHints.newPassword
+        else
+          AutofillHints.password,
+      ],
+      autocorrect: false,
+      enableSuggestions: false,
+      textInputAction: secret ? TextInputAction.done : TextInputAction.next,
+      onSubmitted: onSubmit == null ? null : (_) => onSubmit!(),
+      style: TextStyle(fontSize: 20, color: p.text),
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: TextStyle(color: p.muted),
+        floatingLabelStyle: TextStyle(color: p.muted),
+        errorText: problem,
+        errorMaxLines: 3,
+        enabledBorder: line,
+        focusedBorder: line,
+      ),
     );
   }
 }

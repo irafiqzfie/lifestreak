@@ -14,7 +14,7 @@ import 'package:lifestreak/features/sync/sync_remote.dart';
 final today = Day.of(2026, 12, 25);
 var now = DateTime.utc(2026, 12, 25, 9);
 
-/// Follows the same rules as the database in supabase/migrations.
+/// Follows the same rules as FirebaseSyncRemote.
 class FakeCloud implements SyncRemote {
   final _tables = {for (final t in SyncTable.values) t: <String, Row>{}};
   var _clock = DateTime.utc(2026, 12, 25, 9);
@@ -82,11 +82,15 @@ class Accounts implements AccountService {
   void become(String? id) =>
       _changes.add(current = id == null ? null : (id: id, email: '$id@x.com'));
   @override
-  Future<void> sendLink(String email) async {}
+  Future<void> signIn(String email, String password) async {}
+  @override
+  Future<void> create(String email, String password) async {}
+  @override
+  Future<void> resetPassword(String email) async {}
   @override
   Future<void> signOut() async => become(null);
   @override
-  Future<void> deleteAccount() async => become(null);
+  Future<void> deleteAccount(String password) async => become(null);
 }
 
 class Device {

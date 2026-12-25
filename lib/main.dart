@@ -29,14 +29,14 @@ Future<void> main() async {
   });
   final store = await Store.open();
   // The preview can't reach the outside world, so it leaves accounts out.
-  final accounts = isPreview ? null : await SupabaseAccountService.open();
+  final accounts = isPreview ? null : await FirebaseAccountService.open();
   runApp(
     ProviderScope(
       overrides: [
         storeProvider.overrideWithValue(store),
         accountServiceProvider.overrideWithValue(accounts),
         syncRemoteProvider.overrideWithValue(
-          accounts == null ? null : SupabaseSyncRemote(accounts.client),
+          accounts == null ? null : FirebaseSyncRemote(accounts.database),
         ),
       ],
       child: const LifestreakApp(),

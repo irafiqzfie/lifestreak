@@ -19,7 +19,7 @@ var now = DateTime(2026, 12, 25, 9);
 class FakeAccounts implements AccountService {
   final _changes = StreamController<Account?>.broadcast();
   final sent = <String>[];
-  bool fails = false;
+  AccountProblem? fails;
   @override
   Account? current;
   @override
@@ -30,16 +30,26 @@ class FakeAccounts implements AccountService {
   );
 
   @override
-  Future<void> sendLink(String email) async {
-    if (fails) throw StateError('offline');
-    sent.add(email);
+  Future<void> signIn(String email, String password) async {
+    if (password != 'secret123') throw AccountProblem.wrongDetails;
+    become(email);
   }
+
+  @override
+  Future<void> create(String email, String password) async {
+    if (fails case final problem?) throw problem;
+    become(email);
+  }
+
+  @override
+  Future<void> resetPassword(String email) async => sent.add(email);
 
   @override
   Future<void> signOut() async => become(null);
   @override
-  Future<void> deleteAccount() async {
-    if (fails) throw StateError('offline');
+  Future<void> deleteAccount(String password) async {
+    if (password != 'secret123') throw AccountProblem.wrongDetails;
+    if (fails case final problem?) throw problem;
     become(null);
   }
 }
@@ -284,21 +294,24 @@ void main() {
     await open(tester, MemoryStore(), accounts: accounts);
     await tester.tap(find.text('I have an account'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'nope');
-    await tester.tap(find.text('Send me a link'));
+    final signIn = find.text('Sign in').last;
+    final email = find.byType(TextField).first;
+    final password = find.byType(TextField).last;
+    await tester.enterText(email, 'nope');
+    await tester.tap(signIn);
     await tester.pumpAndSettle();
     expect(find.textContaining('doesn’t look like'), findsOne);
-    await tester.enterText(find.byType(TextField), ' me@example.com ');
-    accounts.fails = true;
-    await tester.tap(find.text('Send me a link'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('couldn’t be sent'), findsOne);
-    accounts.fails = false;
-    await tester.tap(find.text('Send me a link'));
+    await tester.enterText(email, ' me@example.com ');
+    await tester.tap(find.text('Forgot your password?'));
     await tester.pumpAndSettle();
     expect(accounts.sent, ['me@example.com']);
-    expect(find.text('Check your email'), findsOne);
-    accounts.become('me@example.com');
+    expect(find.textContaining('is on its way'), findsOne);
+    await tester.enterText(password, 'wrong');
+    await tester.tap(signIn);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('don’t match'), findsOne);
+    await tester.enterText(password, 'secret123');
+    await tester.tap(signIn);
     await tester.pumpAndSettle();
     expect(find.text('Pick a first habit'), findsOne);
     await tester.tap(label('Settings').hitTestable());
@@ -310,12 +323,36 @@ void main() {
     expect(find.text('Sign in'), findsOne);
   });
 
+  testWidgets('create an account', (tester) async {
+    final accounts = FakeAccounts()..fails = AccountProblem.emailTaken;
+    await open(tester, MemoryStore(), accounts: accounts);
+    await tester.tap(find.text('I have an account'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('I’m new here'));
+    await tester.pumpAndSettle();
+    final create = find.text('Create account').last;
+    await tester.enterText(find.byType(TextField).first, 'me@example.com');
+    await tester.enterText(find.byType(TextField).last, 'short');
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('at least 8'), findsOne);
+    await tester.enterText(find.byType(TextField).last, 'secret123');
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('already has an account'), findsOne);
+    accounts.fails = null;
+    await tester.tap(create);
+    await tester.pumpAndSettle();
+    expect(accounts.current?.email, 'me@example.com');
+    expect(find.text('Pick a first habit'), findsOne);
+  });
+
   testWidgets('deleting the account removes habits only if it worked', (
     tester,
   ) async {
     final accounts = FakeAccounts()
       ..become('me@example.com')
-      ..fails = true;
+      ..fails = AccountProblem.other;
     final store = MemoryStore({'habit_list': oldList});
     await open(tester, store, accounts: accounts);
     await tester.tap(label('Settings').hitTestable());
@@ -326,9 +363,15 @@ void main() {
     await scrollTo(tester, 'Delete account for good');
     await tester.tap(find.text('Delete account for good'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Nothing was removed'), findsOne);
+    expect(find.textContaining('isn’t right'), findsOne);
     expect(store.read('habit_list'), oldList);
-    accounts.fails = false;
+    await tester.enterText(find.byType(TextField), 'secret123');
+    await scrollTo(tester, 'Delete account for good');
+    await tester.tap(find.text('Delete account for good'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('are still here'), findsOne);
+    expect(store.read('habit_list'), oldList);
+    accounts.fails = null;
     await scrollTo(tester, 'Delete account for good');
     await tester.tap(find.text('Delete account for good'));
     await tester.pumpAndSettle();
