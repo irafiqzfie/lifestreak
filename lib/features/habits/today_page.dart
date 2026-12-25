@@ -1,0 +1,355 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/clock.dart';
+import '../../core/icons.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../home/home_shell.dart';
+import '../streaks/week_page.dart';
+import 'dial.dart';
+import 'habit.dart';
+import 'habit_form.dart';
+import 'habits_controller.dart';
+
+class TodayPage extends ConsumerWidget {
+  const TodayPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final today = ref.watch(todayProvider);
+    final state = ref.watch(habitsProvider);
+    final progress = ref.watch(progressProvider);
+    final habits = state.habits;
+    final done = [for (final habit in habits) state.isDone(habit.id, today)];
+    final n = done.where((d) => d).length;
+    final left = habits.length - n;
+
+    return MainPageList(
+      children: [
+        PageHead(
+          over: today.long,
+          title: 'Today',
+          trailing: const SettingsButton(),
+        ),
+        const SizedBox(height: 12),
+        _Summary(
+          dial: Dial(
+            icons: [for (final habit in habits) habitIcon(habit.icon)],
+            done: done,
+          ),
+          done: n,
+          total: habits.length,
+          message: habits.isEmpty
+              ? 'Nothing here yet'
+              : n == 0
+              ? 'Tap one to start'
+              : left == 0
+              ? 'Perfect day'
+              : '$left to go',
+          week: progress.weekScore,
+          streak: progress.dayStreak,
+        ),
+        const SizedBox(height: 14),
+        if (habits.isEmpty)
+          const _FirstHabit()
+        else
+          Panel(
+            padding: const EdgeInsets.fromLTRB(18, 5, 14, 5),
+            child: Column(
+              children: [
+                for (final (i, habit) in habits.indexed)
+                  HabitRow(
+                    key: ValueKey(habit.id),
+                    habit: habit,
+                    done: done[i],
+                    streak: progress.habitStreak(habit.id),
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      ref.read(habitsProvider.notifier).toggle(habit.id, today);
+                    },
+                    onEdit: () => HabitForm.open(context, habit: habit),
+                  ),
+              ],
+            ),
+          ),
+        if (habits.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Muted('Hold a habit to edit it', align: TextAlign.center),
+          ),
+      ],
+    );
+  }
+}
+
+class _Summary extends StatelessWidget {
+  const _Summary({
+    required this.dial,
+    required this.done,
+    required this.total,
+    required this.message,
+    required this.week,
+    required this.streak,
+  });
+  final Widget dial;
+  final int done, total, week, streak;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget figure(int n, String name) => Expanded(
+      flex: 2,
+      child: MergeSemantics(
+        child: Column(
+          children: [
+            Text('$n', style: display(22, height: 1)),
+            const SizedBox(height: 2),
+            Muted(name, align: TextAlign.center),
+          ],
+        ),
+      ),
+    );
+    return Column(
+      children: [
+        AspectRatio(
+          aspectRatio: Dial.size.aspectRatio,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              dial,
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  label: '$done of $total habits done today. $message',
+                  excludeSemantics: true,
+                  child: FractionallySizedBox(
+                    widthFactor: .52,
+                    heightFactor: .62,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.bottomCenter,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text('$done', style: display(88, height: .95)),
+                              if (total > 0)
+                                Text(
+                                  '/$total',
+                                  style: display(
+                                    28,
+                                    height: .95,
+                                    color: Palette.of(context).muted,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          Text(
+                            message,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            figure(week, 'this week'),
+            if (total > 0)
+              Expanded(
+                flex: 3,
+                child: Press(
+                  onTap: () => WeekPage.open(context),
+                  child: Container(
+                    height: 44,
+                    alignment: Alignment.center,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
+                    decoration: BoxDecoration(
+                      color: Palette.of(context).surface,
+                      borderRadius: BorderRadius.circular(22),
+                    ),
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        children: [
+                          Text(
+                            'Your week',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          SizedBox(width: 4),
+                          LineIcon(Ico.go, size: 18, weight: 2.4),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            figure(streak, 'day streak'),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class HabitRow extends StatelessWidget {
+  const HabitRow({
+    super.key,
+    required this.habit,
+    required this.done,
+    required this.onTap,
+    this.streak,
+    this.onEdit,
+  });
+  final Habit habit;
+  final bool done;
+
+  /// Left out when showing a day other than today.
+  final int? streak;
+  final VoidCallback onTap;
+  final VoidCallback? onEdit;
+
+  @override
+  Widget build(BuildContext context) {
+    final streakText = switch (streak) {
+      null => null,
+      0 => 'Start a streak',
+      final days => count(days, 'day'),
+    };
+    return Press(
+      onTap: onTap,
+      onLongPress: onEdit,
+      longPressHint: onEdit == null ? null : 'Edit',
+      label: streakText == null ? habit.name : '${habit.name}, $streakText',
+      checked: done,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 60),
+        child: Row(
+          children: [
+            LineIcon(habitIcon(habit.icon), size: 25),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      habit.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        height: 1.25,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (streakText != null) Muted(streakText),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            TickCircle(done: done),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class TickCircle extends StatelessWidget {
+  const TickCircle({super.key, required this.done, this.size = 38});
+  final bool done;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: motion(context, 250),
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: done ? Palette.green : Palette.green.withValues(alpha: 0),
+      border: Border.all(
+        color: done ? Palette.green : Palette.of(context).ring,
+        width: 2,
+      ),
+    ),
+    child: AnimatedScale(
+      scale: done ? 1 : 0,
+      duration: motion(context, done ? 420 : 120),
+      curve: done ? Curves.easeOutBack : Curves.easeIn,
+      child: const LineIcon(Ico.check, color: Palette.ink, weight: 3),
+    ),
+  );
+}
+
+class _FirstHabit extends StatelessWidget {
+  const _FirstHabit();
+
+  static const _ideas = [
+    ('Drink water', 'drop'),
+    ('Read 10 pages', 'book'),
+    ('Go for a walk', 'walk'),
+  ];
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    padding: const EdgeInsets.all(18),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Pick a first habit', style: display(20)),
+        const SizedBox(height: 6),
+        for (final (name, icon) in _ideas)
+          Consumer(
+            builder: (context, ref, _) => Press(
+              label: 'Add $name',
+              onTap: () =>
+                  ref.read(habitsProvider.notifier).add(name: name, icon: icon),
+              child: SizedBox(
+                height: 56,
+                child: Row(
+                  children: [
+                    LineIcon(habitIcon(icon), size: 25),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const LineIcon(Ico.plus, weight: 2.4),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: 8),
+        BigButton('Write my own', onTap: () => HabitForm.open(context)),
+      ],
+    ),
+  );
+}

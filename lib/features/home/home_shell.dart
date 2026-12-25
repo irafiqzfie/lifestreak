@@ -1,0 +1,172 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/icons.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../habits/habit_form.dart';
+import '../habits/today_page.dart';
+import '../heatmap/heatmap_page.dart';
+import '../settings/settings_page.dart';
+
+/// The main pages, side by side. Swipe or use the bar to move between them.
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  final _pages = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _go(int page) {
+    final time = motion(context, 380);
+    if (time == Duration.zero) {
+      _pages.jumpToPage(page);
+    } else {
+      _pages.animateToPage(
+        page,
+        duration: time,
+        curve: const Cubic(.3, .8, .3, 1),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final shadow = [
+      BoxShadow(color: p.shadow, blurRadius: 32, offset: const Offset(0, 12)),
+    ];
+    Widget tab(int i, String name, Ico icon) => Expanded(
+      child: Press(
+        label: name,
+        selected: _page == i,
+        onTap: () => _go(i),
+        child: AnimatedContainer(
+          duration: motion(context, 200),
+          height: 54,
+          decoration: BoxDecoration(
+            color: _page == i ? p.inset : p.inset.withValues(alpha: 0),
+            borderRadius: BorderRadius.circular(27),
+          ),
+          child: IconTheme(
+            data: const IconThemeData(),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                LineIcon(icon, color: _page == i ? p.text : p.muted),
+                Text(
+                  name,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: _page == i ? p.text : p.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    return Scaffold(
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: maxContentWidth),
+          child: Stack(
+            children: [
+              PageView(
+                controller: _pages,
+                onPageChanged: (page) => setState(() => _page = page),
+                children: const [TodayPage(), HeatmapPage()],
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 14 + MediaQuery.paddingOf(context).bottom,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          borderRadius: BorderRadius.circular(32),
+                          boxShadow: shadow,
+                        ),
+                        child: Row(
+                          children: [
+                            tab(0, 'Today', Ico.today),
+                            tab(1, 'Heatmap', Ico.grid),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Press(
+                      label: 'New habit',
+                      onTap: () => HabitForm.open(context),
+                      child: Container(
+                        width: 64,
+                        height: 64,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: p.button,
+                          shape: BoxShape.circle,
+                          boxShadow: shadow,
+                        ),
+                        child: LineIcon(
+                          Ico.plus,
+                          size: 28,
+                          weight: 2.4,
+                          color: p.onButton,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The scrolling body of a main page, clear of the bar at the bottom.
+class MainPageList extends StatelessWidget {
+  const MainPageList({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context);
+    return ListView(
+      padding: EdgeInsets.fromLTRB(16, safe.top + 14, 16, safe.bottom + 100),
+      children: children,
+    );
+  }
+}
+
+class SettingsButton extends StatelessWidget {
+  const SettingsButton({super.key});
+
+  @override
+  Widget build(BuildContext context) => RoundButton(
+    icon: Ico.gear,
+    label: 'Settings',
+    onTap: () => SettingsPage.open(context),
+  );
+}
