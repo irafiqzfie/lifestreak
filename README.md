@@ -18,7 +18,7 @@ Needs Flutter 3.50 or newer. `flutter build web --dart-define=PREVIEW=true` make
 - **Heatmap:** last 90 days, week, month, quarter and year, in green or red to green. Pick a past day and use the pen to correct it.
 - **Streaks:** per habit and per day, with bronze, silver and gold at 7, 30 and 100 days.
 - **Settings:** light, dark or system look, heatmap colours, first day of the week.
-- **Account (optional):** sign in with an email and password through Firebase, choose a new password by email, sign out, delete the account. Hidden until `lib/firebase_config.dart` is filled in.
+- **Account (optional):** sign in with an email and password through Firebase, choose a new password by email, sign out, delete the account.
 - **Syncing (optional):** while signed in, habits and ticks are kept the same on every device. The app works offline and catches up later. If two devices change the same thing, the later change wins.
 
 A score is the number of habits done. Habits are always saved on the device; syncing adds a copy in the account.
@@ -27,9 +27,9 @@ A score is the number of habits done. Habits are always saved on the device; syn
 
 Accounts and syncing use Firebase Authentication and Cloud Firestore, on the free plan and without Cloud Functions.
 
-1. In the Firebase project, turn on Email/Password sign-in and create a Firestore database.
-2. Publish `firestore.rules`. They let each person reach only their own habits.
-3. Register the web, iPhone and Android apps, and put their values in `lib/firebase_config.dart`. A platform without values runs without accounts.
+The project is `lifestreak-ddd98`, with its database in Singapore. The web, iPhone and Android apps are registered there, and their public values are in `lib/firebase_config.dart`.
+
+`firestore.rules` lets each person reach only their own habits. After changing it, publish it with `firebase deploy --only firestore:rules --project lifestreak-ddd98`.
 
 To try it on one computer without the real project, run `firebase emulators:start --project demo-lifestreak`, then `flutter run -d chrome --dart-define=EMULATOR=true`.
 
