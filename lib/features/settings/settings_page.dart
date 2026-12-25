@@ -9,6 +9,7 @@ import '../account/account_service.dart';
 import '../account/sign_in_page.dart';
 import '../habits/habit_form.dart';
 import '../habits/habits_controller.dart';
+import '../sync/sync_controller.dart';
 import 'legal_page.dart';
 import 'settings_controller.dart';
 
@@ -28,7 +29,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Future<void> _erase() async {
     final settings = ref.read(settingsProvider.notifier);
-    await ref.read(habitsProvider.notifier).clear();
+    await ref.read(habitsProvider.notifier).deleteAll();
     await settings.setWelcomed(false);
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
@@ -39,6 +40,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final settings = ref.watch(settingsProvider);
     final change = ref.read(settingsProvider.notifier);
     final habits = ref.watch(habitsProvider).habits;
+    final signedIn = ref.watch(accountProvider) != null;
 
     Widget colours(HeatColours value, String name, List<Color> ramp) {
       final on = settings.colours == value;
@@ -163,7 +165,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ),
         const SizedBox(height: 22),
         Muted(
-          ref.watch(storeProvider).isPermanent
+          signedIn
+              ? 'Your habits are saved on this device and in your account.'
+              : ref.watch(storeProvider).isPermanent
               ? 'Your habits are saved on this device only.'
               : 'This browser isn’t letting Lifestreak save. '
                     'Your habits will be gone when you close it.',
@@ -184,8 +188,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               children: [
                 Text('Erase everything?', style: display(18)),
                 const SizedBox(height: 4),
-                const Muted(
-                  'All your habits and their history will be deleted. '
+                Muted(
+                  'All your habits and their history will be deleted'
+                  '${signedIn ? ', on your other devices too' : ''}. '
                   'This can’t be undone.',
                   size: 15,
                 ),
@@ -274,7 +279,8 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
   Widget build(BuildContext context) {
     final service = ref.watch(accountServiceProvider);
     if (service == null) return const SizedBox.shrink();
-    final email = ref.watch(accountEmailProvider);
+    final email = ref.watch(accountProvider)?.email;
+    final sync = ref.watch(syncProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -286,7 +292,9 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
             children: email == null
                 ? [
                     _LinkRow('Sign in', onTap: () => SignInPage.open(context)),
-                    const Muted('You don’t need an account to track habits.'),
+                    const Muted(
+                      'An account keeps your habits the same on every device.',
+                    ),
                     const SizedBox(height: 8),
                   ]
                 : [
@@ -298,7 +306,38 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const Muted('Signed in. Syncing isn’t ready yet.'),
+                    Semantics(
+                      liveRegion: true,
+                      child: Muted(switch (sync) {
+                        SyncStatus.off ||
+                        SyncStatus.synced => 'Your habits are up to date',
+                        SyncStatus.syncing => 'Syncing',
+                        SyncStatus.waiting =>
+                          'Not synced yet. Your changes are safe on this '
+                              'device and will be sent later.',
+                        SyncStatus.otherAccount =>
+                          'The habits on this device belong to another '
+                              'account, so they aren’t being synced.',
+                      }),
+                    ),
+                    if (sync == SyncStatus.waiting)
+                      BigButton(
+                        'Try again',
+                        quiet: true,
+                        onTap: ref.read(syncProvider.notifier).sync,
+                      ),
+                    if (sync == SyncStatus.otherAccount) ...[
+                      const SizedBox(height: 12),
+                      BigButton(
+                        'Show this account’s habits',
+                        onTap: ref.read(syncProvider.notifier).useThisAccount,
+                      ),
+                      const SizedBox(height: 6),
+                      const Muted(
+                        'This removes the other account’s habits from this '
+                        'device, with any changes not yet synced.',
+                      ),
+                    ],
                     if (_problem case final problem?)
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
@@ -328,7 +367,7 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                     ] else ...[
                       const SizedBox(height: 12),
                       const Text(
-                        'Your account and all habits on this device will be '
+                        'Your account and all your habits will be '
                         'deleted. This can’t be undone.',
                       ),
                       const SizedBox(height: 12),

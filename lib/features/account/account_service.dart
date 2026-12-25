@@ -4,11 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+typedef Account = ({String id, String email});
+
 /// Signing in, kept behind an interface so the app runs without it.
 abstract class AccountService {
-  /// The signed-in person's email, or null.
-  String? get email;
-  Stream<String?> get emailChanges;
+  /// The signed-in account, or null.
+  Account? get current;
+  Stream<Account?> get changes;
 
   /// Emails a link that signs the person in. No password is involved.
   Future<void> sendLink(String email);
@@ -17,8 +19,8 @@ abstract class AccountService {
 }
 
 class SupabaseAccountService implements AccountService {
-  SupabaseAccountService._(this._client);
-  final SupabaseClient _client;
+  SupabaseAccountService._(this.client);
+  final SupabaseClient client;
 
   static const _url = 'https://ovjhpwaraktkrmgpdwyn.supabase.co';
   // Made to be public. It only identifies the project.
@@ -26,7 +28,7 @@ class SupabaseAccountService implements AccountService {
   static const _appLink = 'lifestreak://login-callback';
 
   /// Null when signing in can't be offered. Habits work either way.
-  static Future<AccountService?> open() async {
+  static Future<SupabaseAccountService?> open() async {
     try {
       final supabase = await Supabase.initialize(
         url: _url,
@@ -42,55 +44,58 @@ class SupabaseAccountService implements AccountService {
     }
   }
 
-  @override
-  String? get email => _client.auth.currentUser?.email;
+  static Account? _account(User? user) =>
+      user == null ? null : (id: user.id, email: user.email ?? '');
 
   @override
-  Stream<String?> get emailChanges => _client.auth.onAuthStateChange.map(
-    (change) => change.session?.user.email,
+  Account? get current => _account(client.auth.currentUser);
+
+  @override
+  Stream<Account?> get changes => client.auth.onAuthStateChange.map(
+    (change) => _account(change.session?.user),
   );
 
   @override
-  Future<void> sendLink(String email) => _client.auth.signInWithOtp(
+  Future<void> sendLink(String email) => client.auth.signInWithOtp(
     email: email,
     emailRedirectTo: kIsWeb ? Uri.base.origin : _appLink,
   );
 
   @override
-  Future<void> signOut() => _client.auth.signOut();
+  Future<void> signOut() => client.auth.signOut();
 
   @override
   Future<void> deleteAccount() async {
-    final session = _client.auth.currentSession;
+    final session = client.auth.currentSession;
     if (session == null) throw StateError('Not signed in');
     // Throws unless the function answers with success.
-    await _client.functions.invoke(
+    await client.functions.invoke(
       'delete-account',
       body: {'token': session.accessToken},
     );
-    await _client.auth.signOut(scope: SignOutScope.local);
+    await client.auth.signOut(scope: SignOutScope.local);
   }
 }
 
 /// Replaced in main(). Null hides everything about accounts.
 final accountServiceProvider = Provider<AccountService?>((ref) => null);
 
-/// The signed-in email, or null.
-final accountEmailProvider = NotifierProvider<AccountEmail, String?>(
-  AccountEmail.new,
+/// The signed-in account, or null.
+final accountProvider = NotifierProvider<CurrentAccount, Account?>(
+  CurrentAccount.new,
 );
 
-class AccountEmail extends Notifier<String?> {
+class CurrentAccount extends Notifier<Account?> {
   @override
-  String? build() {
+  Account? build() {
     final service = ref.watch(accountServiceProvider);
     if (service == null) return null;
-    final changes = service.emailChanges.listen(
-      (email) => state = email,
+    final changes = service.changes.listen(
+      (account) => state = account,
       // An expired link arrives here. The person can ask for a new one.
       onError: (Object error) => debugPrint('Sign-in problem: $error'),
     );
     ref.onDispose(changes.cancel);
-    return service.email;
+    return service.current;
   }
 }

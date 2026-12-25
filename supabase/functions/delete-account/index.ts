@@ -16,7 +16,6 @@ serve(async (req) => {
     const body = await req.json().catch(() => ({}))
     const token = body?.token
     
-    console.log('Request body:', JSON.stringify(body))
     console.log('Token extracted:', token ? 'present' : 'missing')
 
     if (!token) {
@@ -52,8 +51,7 @@ serve(async (req) => {
     console.log('User validated:', user.id)
     console.log('Deleting Supabase auth user...')
     
-    // Note: Backend data (habits, logs, friends) is deleted by the Flutter app
-    // BEFORE calling this function, using the existing API client
+    // Habits and their history are deleted along with the user.
 
     const { error: deleteError } = await supabaseAdmin.auth.admin.deleteUser(user.id)
 

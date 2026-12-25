@@ -19,12 +19,16 @@ Needs Flutter 3.50 or newer. `flutter build web --dart-define=PREVIEW=true` make
 - **Streaks:** per habit and per day, with bronze, silver and gold at 7, 30 and 100 days.
 - **Settings:** light, dark or system look, heatmap colours, first day of the week.
 - **Account (optional):** sign in by email link through Supabase, sign out, delete the account.
+- **Syncing (optional):** while signed in, habits and ticks are kept the same on every device. The app works offline and catches up later. If two devices change the same thing, the later change wins.
 
-A score is the number of habits done. Habits are saved on the device.
+A score is the number of habits done. Habits are always saved on the device; syncing adds a copy in the account.
+
+## Setting up syncing
+
+Run `supabase/migrations/20261225140000_habit_sync.sql` on the Supabase project before releasing an app version that has syncing. Without its tables the app still works, but shows that syncing is waiting. `supabase/tests/habit_sync.sql` checks the rules on a local database that has the migration.
 
 ## Not built yet
 
-- **Syncing.** The earlier code sent habits and the sign-in token to `api.lifestreak.app`. No server for it is in this repository, so that code was taken out. Syncing should use Supabase tables.
 - **Friends.** The earlier screen showed sample people only, so it was taken out until there is something behind it.
 - Reminders, Pro and shared habits.
 
@@ -34,6 +38,7 @@ A score is the number of habits done. Habits are saved on the device.
 - `lib/features`: one folder for each part of the app
 - `test/progress_test.dart`: the scoring and streak rules
 - `test/app_test.dart`: the app used from the outside
+- `test/sync_test.dart`: syncing between devices, with a pretend cloud
 - `web-app`: an earlier, separate web version, unchanged
 
 Data saved by the first version of the app opens in this one: the storage layout is the same.

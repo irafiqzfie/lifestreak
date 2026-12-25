@@ -17,15 +17,17 @@ final oldList =
 var now = DateTime(2026, 12, 25, 9);
 
 class FakeAccounts implements AccountService {
-  final _changes = StreamController<String?>.broadcast();
+  final _changes = StreamController<Account?>.broadcast();
   final sent = <String>[];
   bool fails = false;
   @override
-  String? email;
+  Account? current;
   @override
-  Stream<String?> get emailChanges => _changes.stream;
+  Stream<Account?> get changes => _changes.stream;
 
-  void become(String? next) => _changes.add(email = next);
+  void become(String? email) => _changes.add(
+    current = email == null ? null : (id: 'id of $email', email: email),
+  );
 
   @override
   Future<void> sendLink(String email) async {
@@ -312,7 +314,7 @@ void main() {
     tester,
   ) async {
     final accounts = FakeAccounts()
-      ..email = 'me@example.com'
+      ..become('me@example.com')
       ..fails = true;
     final store = MemoryStore({'habit_list': oldList});
     await open(tester, store, accounts: accounts);

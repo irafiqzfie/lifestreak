@@ -12,6 +12,8 @@ import 'features/account/account_service.dart';
 import 'features/habits/habits_controller.dart';
 import 'features/home/home_shell.dart';
 import 'features/settings/settings_controller.dart';
+import 'features/sync/sync_controller.dart';
+import 'features/sync/sync_remote.dart';
 import 'features/welcome/welcome_page.dart';
 
 Future<void> main() async {
@@ -33,6 +35,9 @@ Future<void> main() async {
       overrides: [
         storeProvider.overrideWithValue(store),
         accountServiceProvider.overrideWithValue(accounts),
+        syncRemoteProvider.overrideWithValue(
+          accounts == null ? null : SupabaseSyncRemote(accounts.client),
+        ),
       ],
       child: const LifestreakApp(),
     ),
@@ -45,6 +50,7 @@ class LifestreakApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    ref.listen(syncProvider, (_, _) {}); // keeps syncing on every page
     // Someone who already has habits never needs the welcome screen.
     final ready =
         settings.welcomed ||

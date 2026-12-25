@@ -59,8 +59,8 @@ class _SignInPageState extends ConsumerState<SignInPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(accountEmailProvider, (_, email) {
-      if (email == null) return;
+    ref.listen(accountProvider, (_, account) {
+      if (account == null) return;
       ref.read(settingsProvider.notifier).setWelcomed(true);
       Navigator.of(context).popUntil((route) => route.isFirst);
     });
