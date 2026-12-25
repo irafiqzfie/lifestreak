@@ -7,6 +7,8 @@ import '../../core/clock.dart';
 import '../../core/day.dart';
 import '../../core/progress.dart';
 import '../../core/store.dart';
+import '../sync/journal.dart';
+import '../sync/sync_remote.dart' show Row;
 import 'earlier_icons.dart';
 import 'habit.dart';
 
@@ -33,6 +35,7 @@ class HabitsController extends Notifier<HabitsState> {
   static String logKey(String id, Day day) => 'habit_log_${id}_${day.key}';
 
   Store get _store => ref.read(storeProvider);
+  SyncJournal get _journal => ref.read(journalProvider);
 
   @override
   HabitsState build() {
@@ -83,16 +86,21 @@ class HabitsController extends Notifier<HabitsState> {
   );
 
   /// One tap marks a habit done, a second tap undoes it.
-  Future<void> toggle(String id, Day day) {
+  Future<void> toggle(String id, Day day) async {
     final days = {...?state.logs[id]};
     final done = days.add(day);
     if (!done) days.remove(day);
     state = HabitsState(habits: state.habits, logs: {...state.logs, id: days});
+    await _journal.record([SyncJournal.log(id, day)]);
+    await _storeLog(id, day, done);
+  }
+
+  Future<void> _storeLog(String id, Day day, bool done) {
     final key = logKey(id, day);
     return done ? _store.write(key, true) : _store.remove(key);
   }
 
-  Future<void> add({required String name, required String icon}) {
+  Future<void> add({required String name, required String icon}) async {
     final habit = Habit(
       id: 'h_${ref.read(nowProvider)().microsecondsSinceEpoch}',
       name: name.trim(),
@@ -100,10 +108,15 @@ class HabitsController extends Notifier<HabitsState> {
       created: ref.read(todayProvider),
     );
     state = HabitsState(habits: [...state.habits, habit], logs: state.logs);
-    return _saveList();
+    await _journal.record([SyncJournal.habit(habit.id)]);
+    await _saveList();
   }
 
-  Future<void> edit(String id, {required String name, required String icon}) {
+  Future<void> edit(
+    String id, {
+    required String name,
+    required String icon,
+  }) async {
     state = HabitsState(
       habits: [
         for (final habit in state.habits)
@@ -113,11 +126,17 @@ class HabitsController extends Notifier<HabitsState> {
       ],
       logs: state.logs,
     );
-    return _saveList();
+    await _journal.record([SyncJournal.habit(id)]);
+    await _saveList();
   }
 
   /// Removes the habit and its history.
   Future<void> delete(String id) async {
+    await _journal.record([SyncJournal.habit(id)]);
+    await _drop(id);
+  }
+
+  Future<void> _drop(String id) async {
     final days = state.logs[id] ?? const <Day>{};
     state = HabitsState(
       habits: state.habits.where((habit) => habit.id != id).toList(),
@@ -140,10 +159,113 @@ class HabitsController extends Notifier<HabitsState> {
     }
   }
 
+  /// Deletes every habit, here and in the account if there is one.
+  Future<void> deleteAll() async {
+    await _journal.record([
+      for (final habit in state.habits) SyncJournal.habit(habit.id),
+    ]);
+    await _clearStored();
+  }
+
+  /// Empties this device only, and unlinks it from any account.
   Future<void> clear() async {
+    await _journal.forget();
+    await _clearStored();
+  }
+
+  Future<void> _clearStored() async {
     state = const HabitsState();
     for (final key in _store.keys.toList()) {
       if (key == listKey || _logKey.hasMatch(key)) await _store.remove(key);
+    }
+  }
+
+  // Syncing
+
+  /// Everything on this device, as changes to send.
+  Iterable<String> everyChange() => [
+    for (final habit in state.habits) ...[
+      SyncJournal.habit(habit.id),
+      for (final day in state.logs[habit.id] ?? const <Day>{})
+        SyncJournal.log(habit.id, day),
+    ],
+  ];
+
+  /// The rows that carry [changes], as things stand now.
+  ({List<Row> habits, List<Row> logs}) rowsFor(Map<String, String> changes) {
+    final byId = {for (final habit in state.habits) habit.id: habit};
+    final Day today = ref.read(todayProvider);
+    final habits = <Row>[], logs = <Row>[];
+    for (final MapEntry(key: change, value: time) in changes.entries) {
+      if (change.startsWith('habit:')) {
+        final id = change.substring('habit:'.length);
+        final habit = byId[id];
+        habits.add({
+          'id': id,
+          'name': habit?.name ?? '',
+          'icon': habit?.icon ?? 'star',
+          'created': (habit?.created ?? today).key,
+          'deleted': habit == null,
+          'changed_at': time,
+        });
+      } else {
+        final date = change.substring(4, 14), id = change.substring(15);
+        // A deleted habit takes its history with it.
+        if (!byId.containsKey(id)) continue;
+        logs.add({
+          'habit_id': id,
+          'date': date,
+          'completed': state.isDone(id, Day.tryParse(date)!),
+          'changed_at': time,
+        });
+      }
+    }
+    return (habits: habits, logs: logs);
+  }
+
+  /// Takes in rows from the account, except where this device has a newer
+  /// change still waiting to be sent.
+  Future<void> applyRemote(
+    List<Row> habitRows,
+    List<Row> logRows,
+    bool Function(String change) isWaiting,
+  ) async {
+    final here = {for (final habit in state.habits) habit.id};
+    for (final row in habitRows) {
+      if (row['deleted'] == true && here.contains(row['id'])) {
+        await _drop(row['id'] as String);
+      }
+    }
+    // No waiting from here until the state is set, so no tap can slip between.
+    final habits = {for (final habit in state.habits) habit.id: habit};
+    final logs = {...state.logs};
+    for (final row in habitRows) {
+      final id = row['id'] as String;
+      if (row['deleted'] == true || isWaiting(SyncJournal.habit(id))) continue;
+      habits[id] = Habit(
+        id: id,
+        name: row['name'] as String,
+        icon: row['icon'] as String,
+        created: Day.tryParse(row['created'] as String)!,
+      );
+    }
+    final changed = <(String, Day)>[];
+    for (final row in logRows) {
+      final id = row['habit_id'] as String;
+      final day = Day.tryParse(row['date'] as String)!;
+      final done = row['completed'] as bool;
+      if (!habits.containsKey(id) || isWaiting(SyncJournal.log(id, day))) {
+        continue;
+      }
+      if ((logs[id]?.contains(day) ?? false) == done) continue;
+      logs[id] = {...?logs[id]};
+      done ? logs[id]!.add(day) : logs[id]!.remove(day);
+      changed.add((id, day));
+    }
+    state = HabitsState(habits: habits.values.toList(), logs: logs);
+    await _saveList();
+    for (final (id, day) in changed) {
+      await _storeLog(id, day, state.isDone(id, day));
     }
   }
 }

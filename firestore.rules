@@ -1,0 +1,47 @@
+rules_version = '2';
+
+// Each person can reach only their own habits. Everything else stays closed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{person} {
+      function mine() {
+        return request.auth != null && request.auth.uid == person;
+      }
+      function stamped() {
+        return request.resource.data.synced_at == request.time;
+      }
+
+      match /habits/{habit} {
+        allow read, delete: if mine();
+        allow create, update: if mine() && stamped() && isHabit()
+          // A deleted habit stays deleted.
+          && (resource == null || resource.data.deleted == false);
+
+        function isHabit() {
+          let habit = request.resource.data;
+          return habit.keys().hasOnly(['id', 'name', 'icon', 'created',
+              'deleted', 'changed_at', 'synced_at'])
+            && habit.id is string && habit.id.size() <= 200
+            && habit.name is string && habit.name.size() <= 500
+            && habit.icon is string && habit.icon.size() <= 100
+            && habit.created is string && habit.created.size() == 10
+            && habit.deleted is bool
+            && habit.changed_at is string && habit.changed_at.size() <= 40;
+        }
+      }
+
+      match /years/{year} {
+        allow read, delete: if mine();
+        allow create, update: if mine() && stamped() && isYear();
+
+        function isYear() {
+          let year = request.resource.data;
+          return year.keys().hasOnly(['habit_id', 'year', 'days', 'synced_at'])
+            && year.habit_id is string && year.habit_id.size() <= 200
+            && year.year is string && year.year.size() == 4
+            && year.days is map && year.days.size() <= 366;
+        }
+      }
+    }
+  }
+}
