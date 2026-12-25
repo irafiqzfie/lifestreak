@@ -1,0 +1,360 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/icons.dart';
+import '../../core/store.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../account/account_service.dart';
+import '../account/sign_in_page.dart';
+import '../habits/habit_form.dart';
+import '../habits/habits_controller.dart';
+import 'legal_page.dart';
+import 'settings_controller.dart';
+
+class SettingsPage extends ConsumerStatefulWidget {
+  const SettingsPage({super.key});
+
+  static Future<void> open(BuildContext context) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => const SettingsPage()));
+
+  @override
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  bool _erasing = false;
+
+  Future<void> _erase() async {
+    final settings = ref.read(settingsProvider.notifier);
+    await ref.read(habitsProvider.notifier).clear();
+    await settings.setWelcomed(false);
+    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final settings = ref.watch(settingsProvider);
+    final change = ref.read(settingsProvider.notifier);
+    final habits = ref.watch(habitsProvider).habits;
+
+    Widget colours(HeatColours value, String name, List<Color> ramp) {
+      final on = settings.colours == value;
+      return Expanded(
+        child: Press(
+          label: name,
+          selected: on,
+          onTap: () => change.setColours(value),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 96),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(width: 3, color: on ? p.text : p.surface),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Row(
+                  children: [
+                    for (final i in const [0, 3, 5, 6])
+                      Container(
+                        width: 22,
+                        height: 22,
+                        margin: const EdgeInsets.only(right: 4),
+                        decoration: BoxDecoration(
+                          color: ramp[i],
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return SubPage(
+      title: 'Settings',
+      children: [
+        const SectionTitle('Appearance'),
+        Choices(
+          options: const {
+            ThemeMode.light: 'Light',
+            ThemeMode.dark: 'Dark',
+            ThemeMode.system: 'System',
+          },
+          value: settings.theme,
+          onPick: change.setTheme,
+        ),
+        const SectionTitle('Heatmap colours'),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              colours(HeatColours.green, 'Green', greenRamp),
+              const SizedBox(width: 10),
+              colours(HeatColours.redToGreen, 'Red to green', redToGreenRamp),
+            ],
+          ),
+        ),
+        const SectionTitle('Week starts on'),
+        Choices(
+          options: const {false: 'Monday', true: 'Sunday'},
+          value: settings.weekStartsSunday,
+          onPick: change.setWeekStartsSunday,
+        ),
+        if (habits.isNotEmpty) ...[
+          const SectionTitle('Your habits'),
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+            child: Column(
+              children: [
+                for (final habit in habits)
+                  Press(
+                    label: 'Edit ${habit.name}',
+                    onTap: () => HabitForm.open(context, habit: habit),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 56),
+                      child: Row(
+                        children: [
+                          LineIcon(habitIcon(habit.icon), size: 24),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              habit.name,
+                              style: const TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          LineIcon(Ico.go, size: 20, color: p.muted),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        const _AccountSection(),
+        const SectionTitle('About'),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+          child: Column(
+            children: [
+              for (final text in LegalText.values)
+                _LinkRow(
+                  text.title,
+                  onTap: () => LegalPage.open(context, text),
+                ),
+              const _LinkRow('Support', trailing: SelectableText(supportEmail)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 22),
+        Muted(
+          ref.watch(storeProvider).isPermanent
+              ? 'Your habits are saved on this device only.'
+              : 'This browser isn’t letting Lifestreak save. '
+                    'Your habits will be gone when you close it.',
+          align: TextAlign.center,
+        ),
+        const SizedBox(height: 4),
+        if (!_erasing)
+          BigButton(
+            'Erase everything',
+            quiet: true,
+            onTap: () => setState(() => _erasing = true),
+          )
+        else ...[
+          const SizedBox(height: 10),
+          Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Erase everything?', style: display(18)),
+                const SizedBox(height: 4),
+                const Muted(
+                  'All your habits and their history will be deleted. '
+                  'This can’t be undone.',
+                  size: 15,
+                ),
+                const SizedBox(height: 14),
+                BigButton('Erase', color: Palette.danger, onTap: _erase),
+                BigButton(
+                  'Keep my habits',
+                  quiet: true,
+                  onTap: () => setState(() => _erasing = false),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _LinkRow extends StatelessWidget {
+  const _LinkRow(this.text, {this.onTap, this.trailing});
+  final String text;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final row = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(width: 12),
+          if (trailing case final trailing?)
+            Flexible(flex: 2, child: trailing)
+          else
+            LineIcon(Ico.go, size: 20, color: Palette.of(context).muted),
+        ],
+      ),
+    );
+    return onTap == null ? row : Press(label: text, onTap: onTap, child: row);
+  }
+}
+
+/// Signing in or out, and deleting the account. Hidden without accounts.
+class _AccountSection extends ConsumerStatefulWidget {
+  const _AccountSection();
+
+  @override
+  ConsumerState<_AccountSection> createState() => _AccountSectionState();
+}
+
+class _AccountSectionState extends ConsumerState<_AccountSection> {
+  bool _asking = false, _busy = false;
+  String? _problem;
+
+  Future<void> _run(Future<void> Function() action, String problem) async {
+    setState(() {
+      _busy = true;
+      _problem = null;
+    });
+    try {
+      await action();
+    } catch (error) {
+      debugPrint('$problem $error');
+      if (mounted) setState(() => _problem = problem);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _delete() async {
+    // The account goes first, so a failure leaves everything as it was.
+    await ref.read(accountServiceProvider)!.deleteAccount();
+    await ref.read(habitsProvider.notifier).clear();
+    await ref.read(settingsProvider.notifier).setWelcomed(false);
+    if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final service = ref.watch(accountServiceProvider);
+    if (service == null) return const SizedBox.shrink();
+    final email = ref.watch(accountEmailProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Account'),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: email == null
+                ? [
+                    _LinkRow('Sign in', onTap: () => SignInPage.open(context)),
+                    const Muted('You don’t need an account to track habits.'),
+                    const SizedBox(height: 8),
+                  ]
+                : [
+                    const SizedBox(height: 8),
+                    Text(
+                      email,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Muted('Signed in. Syncing isn’t ready yet.'),
+                    if (_problem case final problem?)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(problem),
+                        ),
+                      ),
+                    if (!_asking) ...[
+                      BigButton(
+                        'Sign out',
+                        quiet: true,
+                        onTap: _busy
+                            ? null
+                            : () => _run(
+                                service.signOut,
+                                'You couldn’t be signed out. Please try again.',
+                              ),
+                      ),
+                      BigButton(
+                        'Delete account',
+                        quiet: true,
+                        onTap: _busy
+                            ? null
+                            : () => setState(() => _asking = true),
+                      ),
+                    ] else ...[
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Your account and all habits on this device will be '
+                        'deleted. This can’t be undone.',
+                      ),
+                      const SizedBox(height: 12),
+                      BigButton(
+                        _busy ? 'Deleting' : 'Delete account for good',
+                        color: Palette.danger,
+                        onTap: _busy
+                            ? null
+                            : () => _run(
+                                _delete,
+                                'Your account couldn’t be deleted. '
+                                'Nothing was removed.',
+                              ),
+                      ),
+                      BigButton(
+                        'Keep my account',
+                        quiet: true,
+                        onTap: _busy
+                            ? null
+                            : () => setState(() => _asking = false),
+                      ),
+                    ],
+                  ],
+          ),
+        ),
+      ],
+    );
+  }
+}
