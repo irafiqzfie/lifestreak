@@ -10,7 +10,7 @@ flutter run
 flutter test
 ```
 
-Needs Flutter 3.50 or newer. `flutter build web --dart-define=PREVIEW=true` makes the browser preview, which offers sample habits and leaves accounts out.
+Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` makes the browser preview, which offers sample habits and leaves accounts out.
 
 ## What works
 

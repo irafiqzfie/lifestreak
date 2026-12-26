@@ -8,7 +8,7 @@
 - Accounts moved from Supabase to Firebase, with an email and password instead of an emailed link
 - Syncing between devices, for people who sign in
 - Removed the sample Friends screen and the earlier sync code that had no server (see README)
-- Now needs Flutter 3.50, iOS 15
+- Now needs Flutter 3.50.4, iOS 15
 
 - feat: Add `HabitLoggerScreen` UI (one-tap completion)
 - feat: Wire UI to in-memory `flutter_riverpod` provider (`habitListProvider`)
