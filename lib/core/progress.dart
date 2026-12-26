@@ -62,6 +62,9 @@ class Progress {
   int get dayStreak => _currentStreak((day) => doneOn(day) > 0);
   int get bestDayStreak => _longestStreak(_counts.keys);
 
+  /// Perfect days in a row.
+  int get perfectRun => _currentStreak(isPerfect);
+
   int habitStreak(String id) =>
       _currentStreak((_logs[id] ?? const <Day>{}).contains);
   int bestHabitStreak(String id) =>

@@ -9,6 +9,7 @@ import '../account/account_service.dart';
 import '../account/sign_in_page.dart';
 import '../habits/habit_form.dart';
 import '../habits/habits_controller.dart';
+import '../reminders/reminder_section.dart';
 import '../sync/sync_controller.dart';
 import 'legal_page.dart';
 import 'settings_controller.dart';
@@ -87,6 +88,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return SubPage(
       title: 'Settings',
       children: [
+        const ReminderSection(),
         const SectionTitle('Appearance'),
         Choices(
           options: const {

@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifestreak/core/clock.dart';
+import 'package:lifestreak/core/day.dart';
 import 'package:lifestreak/core/icons.dart';
 import 'package:lifestreak/core/store.dart';
 import 'package:lifestreak/features/account/account_service.dart';
 import 'package:lifestreak/features/habits/earlier_icons.dart';
 import 'package:lifestreak/features/heatmap/heat_grid.dart';
+import 'package:lifestreak/features/reminders/reminder_service.dart';
 import 'package:lifestreak/main.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -54,10 +56,20 @@ class FakeAccounts implements AccountService {
   }
 }
 
+class FakeReminders implements ReminderService {
+  bool allowed = true;
+  var times = <DateTime>[];
+  @override
+  Future<bool> allow() async => allowed;
+  @override
+  Future<void> schedule(List<DateTime> times) async => this.times = times;
+}
+
 Future<void> open(
   WidgetTester tester,
   Store store, {
   AccountService? accounts,
+  ReminderService? reminders,
 }) async {
   tester.view.physicalSize = const Size(390, 844) * 3;
   tester.view.devicePixelRatio = 3;
@@ -68,6 +80,7 @@ Future<void> open(
       overrides: [
         storeProvider.overrideWithValue(store),
         accountServiceProvider.overrideWithValue(accounts),
+        reminderServiceProvider.overrideWithValue(reminders),
         nowProvider.overrideWithValue(() => now),
       ],
       child: const LifestreakApp(),
@@ -377,5 +390,123 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOne);
     expect(store.read('habit_list'), isNull);
+  });
+
+  /// Every day before today done, for both habits.
+  Map<String, Object> perfectDays(int days) => {
+    'habit_list':
+        '[{"id":"h_1","name":"Read","created":"2026-08-01"},'
+        '{"id":"h_2","name":"Run","created":"2026-08-01"}]',
+    for (var d = 1; d <= days; d++)
+      for (final id in ['h_1', 'h_2'])
+        'habit_log_${id}_${(Day.from(now) - d).key}': true,
+  };
+
+  testWidgets('finishing the last habit celebrates once a day', (tester) async {
+    final store = MemoryStore(perfectDays(5));
+    await open(tester, store);
+    const settle = Duration(seconds: 1);
+    await tester.tap(find.text('Read'));
+    await tester.pump(settle);
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsNothing);
+
+    // A tap undone straight away isn't celebrated.
+    await tester.tap(find.text('Run'));
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(find.text('Run'));
+    await tester.pump(settle);
+    await tester.pumpAndSettle();
+    expect(find.text('Done'), findsNothing);
+
+    await tester.tap(find.text('Run'));
+    await tester.pump(settle);
+    await tester.pumpAndSettle();
+    expect(find.text('One more for a perfect week.'), findsOne);
+    expect(label('6 of the last 7 days were perfect'), findsOne);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('Run'));
+      await tester.pump(settle);
+      await tester.pumpAndSettle();
+    }
+    expect(find.text('Done'), findsNothing);
+    expect(label(RegExp('Perfect day')), findsOne);
+  });
+
+  testWidgets('a perfect week and a new badge', (tester) async {
+    await open(tester, MemoryStore(perfectDays(6)));
+    expect(find.text('Bronze badge earned'), findsNothing);
+    await tester.tap(find.text('Read'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'Bronze badge earned');
+    await tester.tap(find.text('Run'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(find.text('Perfect week'), findsOne);
+    expect(find.text('7 perfect days in a row.'), findsOne);
+  });
+
+  testWidgets('the reminder can be set, moved and switched off', (
+    tester,
+  ) async {
+    final reminders = FakeReminders()..allowed = false;
+    final store = MemoryStore({'habit_list': oldList, 'welcomed': true});
+    await open(tester, store, reminders: reminders);
+    await tester.tap(label('Settings').hitTestable());
+    await tester.pumpAndSettle();
+    await tester.tap(label('Daily reminder'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('isn’t letting'), findsOne);
+    expect(reminders.times, isEmpty);
+
+    reminders.allowed = true;
+    await tester.tap(label('Daily reminder'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('isn’t letting'), findsNothing);
+    expect(store.read('reminder_time'), '20:00');
+    expect(reminders.times, hasLength(30));
+    expect(reminders.times.first, DateTime(2026, 12, 25, 20));
+    expect(reminders.times.last, DateTime(2027, 1, 23, 20));
+
+    await tester.tap(find.text('Time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('AM'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    // 8 in the morning has passed, so the first one is tomorrow.
+    expect(store.read('reminder_time'), '08:00');
+    expect(reminders.times.first, DateTime(2026, 12, 26, 8));
+
+    await tester.tap(label('Daily reminder'));
+    await tester.pumpAndSettle();
+    expect(store.read('reminder_time'), isNull);
+    expect(reminders.times, isEmpty);
+  });
+
+  testWidgets('the reminder skips a day once every habit is done', (
+    tester,
+  ) async {
+    final reminders = FakeReminders();
+    await open(
+      tester,
+      MemoryStore({'habit_list': oldList, 'reminder_time': '21:30'}),
+      reminders: reminders,
+    );
+    expect(reminders.times.first, DateTime(2026, 12, 25, 21, 30));
+    await tester.tap(find.text('Read'));
+    await tester.pumpAndSettle();
+    expect(reminders.times.first, DateTime(2026, 12, 25, 21, 30));
+    await tester.tap(find.text('Run'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect(reminders.times.first, DateTime(2026, 12, 26, 21, 30));
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Run'));
+    await tester.pumpAndSettle();
+    expect(reminders.times.first, DateTime(2026, 12, 25, 21, 30));
   });
 }

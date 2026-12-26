@@ -12,6 +12,7 @@ import 'dial.dart';
 import 'habit.dart';
 import 'habit_form.dart';
 import 'habits_controller.dart';
+import 'perfect_day_page.dart';
 
 class TodayPage extends ConsumerWidget {
   const TodayPage({super.key});
@@ -68,6 +69,7 @@ class TodayPage extends ConsumerWidget {
                     onTap: () {
                       HapticFeedback.lightImpact();
                       ref.read(habitsProvider.notifier).toggle(habit.id, today);
+                      PerfectDayPage.celebrate(context, ref);
                     },
                     onEdit: () => HabitForm.open(context, habit: habit),
                   ),
@@ -79,9 +81,68 @@ class TodayPage extends ConsumerWidget {
             padding: EdgeInsets.only(top: 12),
             child: Muted('Hold a habit to edit it', align: TextAlign.center),
           ),
+        // Below the list, so the habits never move under a finger.
+        if (n > 0)
+          if (streakBadges.where((b) => b.$2 == progress.dayStreak).firstOrNull
+              case (final name, final goal, final colour)?)
+            Padding(
+              padding: const EdgeInsets.only(top: 14),
+              child: _NewBadge(name: name, goal: goal, colour: colour),
+            ),
       ],
     );
   }
+}
+
+/// Shown for the rest of the day on which a badge is earned.
+class _NewBadge extends StatelessWidget {
+  const _NewBadge({
+    required this.name,
+    required this.goal,
+    required this.colour,
+  });
+  final String name;
+  final int goal;
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) => Press(
+    label: '$name badge earned, $goal days in a row',
+    onTap: () => WeekPage.open(context),
+    child: Panel(
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+            child: Text(
+              '$goal',
+              textScaler: TextScaler.noScaling,
+              style: display(
+                goal < 100 ? 20 : 17,
+                height: 1,
+                color: Palette.ink,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$name badge earned', style: display(18)),
+                Muted('$goal days in a row'),
+              ],
+            ),
+          ),
+          LineIcon(Ico.go, size: 20, color: Palette.of(context).muted),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Summary extends StatelessWidget {

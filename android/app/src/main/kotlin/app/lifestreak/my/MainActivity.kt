@@ -1,4 +1,4 @@
-package com.example.lifestreak
+package app.lifestreak.my
 
 import io.flutter.embedding.android.FlutterActivity
 

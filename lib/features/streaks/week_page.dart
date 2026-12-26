@@ -8,6 +8,13 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../habits/habits_controller.dart';
 
+/// Name, days in a row, and colour of each badge.
+const streakBadges = [
+  ('Bronze', 7, Color(0xFFEDB07C)),
+  ('Silver', 30, Color(0xFFCFD8DB)),
+  ('Gold', 100, Color(0xFFF6CF57)),
+];
+
 /// The last seven days, every habit's streak, and the badges.
 class WeekPage extends ConsumerWidget {
   const WeekPage({super.key});
@@ -108,11 +115,7 @@ class WeekPage extends ConsumerWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final (name, goal, colour) in const [
-              ('Bronze', 7, Color(0xFFEDB07C)),
-              ('Silver', 30, Color(0xFFCFD8DB)),
-              ('Gold', 100, Color(0xFFF6CF57)),
-            ])
+            for (final (name, goal, colour) in streakBadges)
               Expanded(
                 child: StreakBadge(
                   name: name,

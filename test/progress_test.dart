@@ -96,6 +96,15 @@ void main() {
     expect(p.perfectDays(today - 20, today), 1);
   });
 
+  test('perfect days in a row wait for today to end', () {
+    final p = make({
+      'a': [0, 1, 2, 3, 5],
+      'b': [1, 2, 3, 5],
+    });
+    expect(p.isPerfect(today), isFalse);
+    expect(p.perfectRun, 3);
+  });
+
   test('days cross clock changes, leap days and year ends', () {
     expect((Day.of(2028, 2, 28) + 1).key, '2028-02-29');
     expect((Day.of(2026, 12, 31) + 1).key, '2027-01-01');
