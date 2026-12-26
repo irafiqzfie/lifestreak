@@ -62,7 +62,7 @@ The app asks the store on the phone whether Pro is active. There is no server th
 - `test/app_test.dart`: the app used from the outside
 - `lib/features/welcome/preview.dart`: what stands in for the store and reminders in the browser preview
 - `test/sync_test.dart`: syncing between devices, with a pretend cloud
-- `docs`: the help page, Privacy Policy and Terms for the web, which the App Store asks for. `test/website_test.dart` keeps the last two the same as in the app
+- `docs`: the help page, Privacy Policy and Terms for the web, which the App Store asks for. `test/website_test.dart` keeps the last two the same as in the app. They are online at https://irafiqzfie.github.io/lifestreak/, from the `gh-pages` branch; after changing `docs`, update it with `git subtree push --prefix docs origin gh-pages`
 - `web-app`: an earlier, separate web version, unchanged
 
 Data saved by the first version of the app opens in this one: the storage layout is the same.
