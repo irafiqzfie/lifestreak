@@ -12,6 +12,8 @@
 - Perfect Day, Perfect Week and new badge moments
 - Lifestreak Pro: 3 habits and 1 reminder are free, a yearly plan lifts the limits
 - Privacy Policy and Terms rewritten to match the app
+- Help page, Privacy Policy and Terms as web pages
+- Made for iPhone; on an iPad it opens as an iPhone app
 - Removed the sample Friends screen and the earlier sync code that had no server (see README)
 - Now needs Flutter 3.50.4, iOS 15
 
