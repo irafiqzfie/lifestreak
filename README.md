@@ -53,6 +53,7 @@ The app asks the store on the phone whether Pro is active. There is no server th
 - **Friends.** The earlier screen showed sample people only, so it was taken out until there is something behind it.
 - Shared habits.
 - Buying Pro and reminders on Android are written but not tried yet.
+- Reminders are planned up to 30 days ahead. Where clocks change in summer, they can be an hour off until the app is next opened.
 
 ## Where things are
 

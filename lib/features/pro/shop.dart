@@ -68,13 +68,23 @@ class PhoneShop implements Shop {
     if (_buying?.isCompleted == false) _buying!.complete(result);
   }
 
+  /// Tells Apple that every purchase so far has arrived. One that it still
+  /// waits for, such as after a crash, would stop the next.
+  Future<void> _confirmAll() async {
+    for (final purchase in await SK2Transaction.unfinishedTransactions()) {
+      if (purchase.productId == productId) {
+        await SK2Transaction.finish(int.parse(purchase.id));
+      }
+    }
+  }
+
   Future<void> _onPurchases(List<PurchaseDetails> purchases) async {
     for (final purchase in purchases) {
       // Until the store hears that a purchase arrived, it can't be repeated,
       // and Google refunds it.
       if (purchase.pendingCompletePurchase) {
         try {
-          await _store.completePurchase(purchase);
+          await (_isApple ? _confirmAll() : _store.completePurchase(purchase));
         } catch (error) {
           debugPrint('A purchase could not be confirmed: $error');
         }
@@ -126,6 +136,7 @@ class PhoneShop implements Shop {
   Future<BuyResult> buy() async {
     final plan = _plan ?? await _load();
     if (plan == null) throw StateError('The plan is not for sale');
+    if (_isApple) await _confirmAll();
     final buying = _buying = Completer<BuyResult>();
     try {
       final started = await _store.buyNonConsumable(
