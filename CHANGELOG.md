@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- New design for every screen
+- New design for every screen, with titles and scores in Archivo at its normal width
 - Scores are now the number of habits done, as the PRD says (they were 0 to 3 for each day)
 - The app opens without an account; signing in is optional
 - Accounts moved from Supabase to Firebase, with an email and password instead of an emailed link

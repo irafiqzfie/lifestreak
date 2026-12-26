@@ -89,14 +89,14 @@ class Palette extends ThemeExtension<Palette> {
 
 const _body = 'Hanken Grotesk';
 
-/// The wide display lettering used for titles and scores.
+/// The bold display lettering used for titles and scores.
 TextStyle display(double size, {Color? color, double height = 1.12}) =>
     TextStyle(
-      fontFamily: 'Archivo Expanded',
+      fontFamily: 'Archivo',
       fontWeight: FontWeight.w700,
       fontSize: size,
       height: height,
-      letterSpacing: size * -0.025,
+      letterSpacing: size * -0.01,
       color: color,
       fontFeatures: const [FontFeature.tabularFigures()],
     );

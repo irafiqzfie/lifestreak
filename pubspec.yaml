@@ -27,9 +27,9 @@ flutter:
     - assets/fonts/OFL-Archivo.txt
     - assets/fonts/OFL-HankenGrotesk.txt
   fonts:
-    - family: Archivo Expanded
+    - family: Archivo
       fonts:
-        - asset: assets/fonts/ArchivoExpanded-Bold.ttf
+        - asset: assets/fonts/Archivo-Bold.ttf
           weight: 700
     - family: Hanken Grotesk
       fonts:
