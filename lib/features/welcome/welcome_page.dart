@@ -9,10 +9,8 @@ import '../account/sign_in_page.dart';
 import '../habits/dial.dart';
 import '../habits/habits_controller.dart';
 import '../settings/settings_controller.dart';
+import 'preview.dart';
 import 'sample.dart';
-
-/// Set for the browser preview, which offers made-up habits to look around.
-const isPreview = bool.fromEnvironment('PREVIEW');
 
 class WelcomePage extends ConsumerWidget {
   const WelcomePage({super.key});

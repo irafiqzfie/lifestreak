@@ -11,11 +11,14 @@ import 'core/theme.dart';
 import 'features/account/account_service.dart';
 import 'features/habits/habits_controller.dart';
 import 'features/home/home_shell.dart';
+import 'features/pro/pro_controller.dart';
+import 'features/pro/shop.dart';
 import 'features/reminders/reminder_controller.dart';
 import 'features/reminders/reminder_service.dart';
 import 'features/settings/settings_controller.dart';
 import 'features/sync/sync_controller.dart';
 import 'features/sync/sync_remote.dart';
+import 'features/welcome/preview.dart';
 import 'features/welcome/welcome_page.dart';
 
 Future<void> main() async {
@@ -32,13 +35,17 @@ Future<void> main() async {
   final store = await Store.open();
   // The preview can't reach the outside world, so it leaves accounts out.
   final accounts = isPreview ? null : await FirebaseAccountService.open();
-  final reminders = await PhoneReminderService.open();
+  final reminders = isPreview
+      ? PretendReminders()
+      : await PhoneReminderService.open();
+  final shop = isPreview ? PretendShop() : PhoneShop.open();
   runApp(
     ProviderScope(
       overrides: [
         storeProvider.overrideWithValue(store),
         accountServiceProvider.overrideWithValue(accounts),
         reminderServiceProvider.overrideWithValue(reminders),
+        shopProvider.overrideWithValue(shop),
         syncRemoteProvider.overrideWithValue(
           accounts == null ? null : FirebaseSyncRemote(accounts.database),
         ),
@@ -54,9 +61,10 @@ class LifestreakApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
-    // These two keep working on every page.
+    // These keep working on every page.
     ref.listen(syncProvider, (_, _) {});
     ref.listen(reminderSchedulerProvider, (_, _) {});
+    ref.listen(proProvider, (_, _) {});
     // Someone who already has habits never needs the welcome screen.
     final ready =
         settings.welcomed ||

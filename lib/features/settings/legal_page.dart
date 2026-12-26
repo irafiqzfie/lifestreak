@@ -9,43 +9,46 @@ enum LegalText {
   privacy('Privacy Policy', [
     (
       '',
-      ['Last updated: December 28, 2025', 'Lifestreak respects your privacy.'],
-    ),
-    (
-      'Information We Collect',
       [
-        '• Email address (for authentication)',
-        '• Habit data you create (habits, completion status, scores, streaks)',
-        '• Friend relationships and aggregated progress data (if you use social features)',
-        'We do not access your contacts, photos, location, or device data.',
+        'Last updated: 26 December 2026',
+        'Lifestreak keeps as little about you as it can. There are no ads and '
+            'no tracking, and your data is never sold.',
       ],
     ),
     (
-      'How We Use Data',
+      'Without an account',
+      ['Your habits and their history stay on your device. We can’t see them.'],
+    ),
+    (
+      'With an account',
       [
-        'We use your data only to:',
-        '• Provide habit tracking features',
-        '• Calculate scores, streaks, and statistics',
-        '• Enable optional friend comparison features',
-        '• Sync your data across devices',
-        'We do not sell your personal data.',
+        'An account is optional. If you make one, we keep:',
+        '• Your email address, to sign you in',
+        '• Your habits and the days you did them, to keep them the same on '
+            'your devices',
+        'Google Firebase stores this for us, and your habits are kept in '
+            'Singapore. Google also handles your password, which we never see, '
+            'and technical details such as your IP address, to keep accounts '
+            'safe.',
       ],
     ),
     (
-      'Sharing',
+      'Reminders',
+      ['Your phone sends the reminders itself. Their times stay on it.'],
+    ),
+    (
+      'Lifestreak Pro',
       [
-        '• Friends can only see aggregated progress data.',
-        '• Habit names and individual habit details are never shared.',
+        'Apple or Google takes the payment. We never see your card or your '
+            'name, only whether Pro is active.',
       ],
     ),
     (
-      'Data Storage',
-      ['Your data is stored securely using industry-standard services.'],
-    ),
-    (
-      'Your Rights',
+      'Deleting your data',
       [
-        'You can delete your account and all associated data at any time from the app settings.',
+        '• Erase everything in Settings deletes your habits.',
+        '• Delete account in Settings deletes your account and everything '
+            'kept with it.',
       ],
     ),
     ('Contact', ['For questions or support:', supportEmail]),
@@ -54,7 +57,7 @@ enum LegalText {
     (
       '',
       [
-        'Last updated: December 28, 2025',
+        'Last updated: 26 December 2026',
         'By using Lifestreak, you agree to these Terms.',
       ],
     ),
@@ -65,28 +68,34 @@ enum LegalText {
         'You agree to use it only for lawful purposes.',
       ],
     ),
-    ('Accounts', ['You are responsible for activity under your account.']),
+    (
+      'Accounts',
+      [
+        'You are responsible for activity under your account, and for keeping '
+            'your password safe.',
+      ],
+    ),
+    (
+      'Lifestreak Pro',
+      [
+        'Lifestreak is free for up to 3 habits and 1 reminder. Lifestreak Pro '
+            'is a yearly subscription for unlimited habits and more reminders.',
+        '• You see the price before you buy. It is charged to your App Store '
+            'or Google Play account.',
+        '• It renews every year until you cancel. You can cancel in your App '
+            'Store or Google Play settings, at least 24 hours before it renews.',
+        '• Refunds are handled by the store you bought it from.',
+        '• If Pro ends, you keep the habits and reminders you already have.',
+      ],
+    ),
     (
       'Your Data',
       [
         'You retain ownership of your data.',
-        'We process it only to provide app functionality, as described in the Privacy Policy.',
-      ],
-    ),
-    (
-      'Social Features',
-      [
-        'If you add friends:',
-        '• Only aggregated progress is shared',
-        '• No habit names or detailed logs are visible',
-        '• You may remove friends at any time',
-      ],
-    ),
-    (
-      'Account Deletion',
-      [
-        'You may delete your account at any time.',
-        'Deletion permanently removes your data.',
+        'We process it only to provide the app, as described in the Privacy '
+            'Policy.',
+        'You may delete your data and your account at any time. Deletion is '
+            'permanent.',
       ],
     ),
     ('Disclaimer', ['Lifestreak does not provide medical or health advice.']),

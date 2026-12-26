@@ -7,50 +7,59 @@ import '../../core/store.dart';
 import '../habits/habits_controller.dart';
 import 'reminder_service.dart';
 
-/// The time of the daily reminder, or null while it's off.
-class ReminderController extends Notifier<TimeOfDay?> {
-  static const _key = 'reminder_time';
-  static const usual = TimeOfDay(hour: 20, minute: 0);
+/// The times of the daily reminders, earliest first.
+class RemindersController extends Notifier<List<TimeOfDay>> {
+  static const _key = 'reminder_times';
+
+  /// iPhones keep at most 64 waiting messages, so there has to be a limit.
+  static const most = 6;
 
   @override
-  TimeOfDay? build() {
+  List<TimeOfDay> build() {
     final saved = ref.watch(storeProvider).read(_key);
-    final match = RegExp(r'^([01]\d|2[0-3]):([0-5]\d)$')
-        .firstMatch(saved is String ? saved : '');
-    return match == null
-        ? null
-        : TimeOfDay(hour: int.parse(match[1]!), minute: int.parse(match[2]!));
+    return [
+      for (final m in RegExp(
+        r'\b([01]\d|2[0-3]):([0-5]\d)\b',
+      ).allMatches(saved is String ? saved : ''))
+        TimeOfDay(hour: int.parse(m[1]!), minute: int.parse(m[2]!)),
+    ];
   }
 
-  /// Switches the reminder on. False when the phone doesn't allow it.
-  Future<bool> turnOn() async {
+  Future<void> _set(Iterable<TimeOfDay> times) {
+    state = {...times}.toList()..sort((a, b) => a.compareTo(b));
+    final store = ref.read(storeProvider);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return state.isEmpty
+        ? store.remove(_key)
+        : store.write(
+            _key,
+            [for (final t in state) '${two(t.hour)}:${two(t.minute)}']
+                .join(','),
+          );
+  }
+
+  /// False when the phone doesn't allow reminders.
+  Future<bool> add(TimeOfDay time) async {
     if (!await ref.read(reminderServiceProvider)!.allow()) return false;
-    await setTime(usual);
+    await _set([...state, time]);
     return true;
   }
 
-  Future<void> setTime(TimeOfDay time) {
-    state = time;
-    String two(int n) => n.toString().padLeft(2, '0');
-    return ref
-        .read(storeProvider)
-        .write(_key, '${two(time.hour)}:${two(time.minute)}');
-  }
+  Future<void> move(TimeOfDay from, TimeOfDay to) =>
+      _set([for (final time in state) time == from ? to : time]);
 
-  Future<void> turnOff() {
-    state = null;
-    return ref.read(storeProvider).remove(_key);
-  }
+  Future<void> remove(TimeOfDay time) => _set(state.where((t) => t != time));
 }
 
-final reminderProvider = NotifierProvider<ReminderController, TimeOfDay?>(
-  ReminderController.new,
-);
+final remindersProvider =
+    NotifierProvider<RemindersController, List<TimeOfDay>>(
+      RemindersController.new,
+    );
 
-/// When to remind over the next 30 days. Today is left out once every habit
+/// When to remind over the coming days. Today is left out once every habit
 /// is done, so a finished day stays quiet.
 final reminderTimesProvider = Provider<List<DateTime>>((ref) {
-  final time = ref.watch(reminderProvider);
+  final times = ref.watch(remindersProvider);
   final today = ref.watch(todayProvider);
   final (any, finished) = ref.watch(
     habitsProvider.select(
@@ -60,19 +69,21 @@ final reminderTimesProvider = Provider<List<DateTime>>((ref) {
       ),
     ),
   );
-  if (time == null || !any) return const [];
+  if (times.isEmpty || !any) return const [];
   final now = ref.read(nowProvider)();
+  final days = (60 ~/ times.length).clamp(1, 30);
   return [
-    for (var i = finished ? 1 : 0; i < 30; i++)
-      if (DateTime(
-            today.year,
-            today.month,
-            today.dayOfMonth + i,
-            time.hour,
-            time.minute,
-          )
-          case final at when at.isAfter(now))
-        at,
+    for (var i = finished ? 1 : 0; i < days; i++)
+      for (final time in times)
+        if (DateTime(
+              today.year,
+              today.month,
+              today.dayOfMonth + i,
+              time.hour,
+              time.minute,
+            )
+            case final at when at.isAfter(now))
+          at,
   ];
 });
 
@@ -83,7 +94,7 @@ final reminderSchedulerProvider = Provider<void>((ref) {
   var last = Future<void>.value();
   ref.listen(reminderTimesProvider, (_, times) {
     last = last.then((_) => service.schedule(times)).catchError((Object error) {
-      debugPrint('The reminder could not be set: $error');
+      debugPrint('The reminders could not be set: $error');
     });
   }, fireImmediately: true);
 });

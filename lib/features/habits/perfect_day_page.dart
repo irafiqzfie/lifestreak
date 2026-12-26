@@ -47,6 +47,7 @@ class PerfectDayPage extends ConsumerWidget {
     final progress = ref.watch(progressProvider);
     final today = progress.today, run = progress.perfectRun;
     final week = run > 0 && run % 7 == 0;
+    final filled = week ? 7 : run % 7;
     final pieces = progress.totalOn(today).clamp(1, 12);
     void close() => Navigator.of(context).pop();
     return Scaffold(
@@ -103,15 +104,13 @@ class PerfectDayPage extends ConsumerWidget {
                       Text(_line(run), style: const TextStyle(fontSize: 18)),
                       const SizedBox(height: 20),
                       Semantics(
-                        label:
-                            '${progress.perfectDays(today - 6, today)} of the '
-                            'last 7 days were perfect',
+                        label: '$filled of 7 perfect days in a row',
                         excludeSemantics: true,
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            for (var day = today - 6; day <= today; day += 1)
-                              TickCircle(done: progress.isPerfect(day)),
+                            for (var i = 0; i < 7; i++)
+                              TickCircle(done: i < filled),
                           ],
                         ),
                       ),

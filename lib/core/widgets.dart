@@ -370,28 +370,3 @@ class SectionTitle extends StatelessWidget {
 
 /// "1 day", "2 days".
 String count(int n, String thing) => '$n $thing${n == 1 ? '' : 's'}';
-
-/// An on or off switch. The row around it takes the tap.
-class SwitchMark extends StatelessWidget {
-  const SwitchMark({super.key, required this.on});
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) => AnimatedContainer(
-    duration: motion(context, 200),
-    width: 54,
-    height: 32,
-    padding: const EdgeInsets.all(3),
-    alignment: on ? Alignment.centerRight : Alignment.centerLeft,
-    decoration: BoxDecoration(
-      color: on ? Palette.green : Palette.of(context).ring,
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: const SizedBox.square(
-      dimension: 26,
-      child: DecoratedBox(
-        decoration: BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-      ),
-    ),
-  );
-}

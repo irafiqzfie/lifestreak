@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../pro/pro_controller.dart';
+import '../pro/pro_page.dart';
 import 'habit.dart';
 import 'habits_controller.dart';
 
@@ -12,10 +14,15 @@ class HabitForm extends ConsumerStatefulWidget {
   const HabitForm({super.key, this.habit});
   final Habit? habit;
 
-  static Future<void> open(BuildContext context, {Habit? habit}) =>
-      Navigator.of(
-        context,
-      ).push(MaterialPageRoute<void>(builder: (_) => HabitForm(habit: habit)));
+  /// Opens the form, or the Pro page when no more free habits are left.
+  static Future<void> open(BuildContext context, {Habit? habit}) {
+    final app = ProviderScope.containerOf(context, listen: false);
+    if (habit == null && !app.read(canAddHabitProvider)) {
+      return ProPage.open(context);
+    }
+    return Navigator.of(context)
+        .push(MaterialPageRoute<void>(builder: (_) => HabitForm(habit: habit)));
+  }
 
   @override
   ConsumerState<HabitForm> createState() => _HabitFormState();

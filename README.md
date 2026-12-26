@@ -17,6 +17,9 @@ Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` ma
 - **Today:** one tap marks a habit done, a second tap undoes it. Hold a habit to edit it.
 - **Heatmap:** last 90 days, week, month, quarter and year, in green or red to green. Pick a past day and use the pen to correct it.
 - **Streaks:** per habit and per day, with bronze, silver and gold at 7, 30 and 100 days.
+- **Rewards:** a full-screen moment once a day when every habit is done, a perfect week after seven of those, and a card on the day a streak badge is earned.
+- **Reminders:** a message at the times you choose, quiet once every habit is done. On iPhone and Android only.
+- **Lifestreak Pro:** free for 3 habits and 1 reminder, without limits with the yearly plan. If Pro ends, nothing already there is taken away.
 - **Settings:** light, dark or system look, heatmap colours, first day of the week.
 - **Account (optional):** sign in with an email and password through Firebase, choose a new password by email, sign out, delete the account.
 - **Syncing (optional):** while signed in, habits and ticks are kept the same on every device. The app works offline and catches up later. If two devices change the same thing, the later change wins.
@@ -33,10 +36,23 @@ The project is `lifestreak-ddd98`, with its database in Singapore. The web, iPho
 
 To try it on one computer without the real project, run `firebase emulators:start --project demo-lifestreak`, then `flutter run -d chrome --dart-define=EMULATOR=true`.
 
+## Selling Pro
+
+The plan's name in the App Store and Google Play is `lifestreak_pro_yearly`. The app shows whatever price the store gives.
+
+To try buying it without a real account or money, open `ios/Runner.xcworkspace` in Xcode and press Run: `ios/Runner/Pro.storekit` stands in for the App Store. It isn't used by `flutter run`.
+
+The app asks the store on the phone whether Pro is active. There is no server that checks it as well.
+
+## The icon
+
+`design/icon-light.svg` is the source, with dark and tinted versions for iPhone beside it. The images made from it are in `ios/Runner/Assets.xcassets`, `android/app/src/main/res` and `web`.
+
 ## Not built yet
 
 - **Friends.** The earlier screen showed sample people only, so it was taken out until there is something behind it.
-- Reminders, Pro and shared habits.
+- Shared habits.
+- Buying Pro and reminders on Android are written but not tried yet.
 
 ## Where things are
 
@@ -44,6 +60,7 @@ To try it on one computer without the real project, run `firebase emulators:star
 - `lib/features`: one folder for each part of the app
 - `test/progress_test.dart`: the scoring and streak rules
 - `test/app_test.dart`: the app used from the outside
+- `lib/features/welcome/preview.dart`: what stands in for the store and reminders in the browser preview
 - `test/sync_test.dart`: syncing between devices, with a pretend cloud
 - `web-app`: an earlier, separate web version, unchanged
 

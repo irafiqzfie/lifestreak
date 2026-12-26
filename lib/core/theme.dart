@@ -131,7 +131,62 @@ ThemeData buildTheme(Brightness brightness) {
         color: p.text,
       ),
     ),
+    timePickerTheme: _timePicker(p),
     extensions: [p],
+  );
+}
+
+TimePickerThemeData _timePicker(Palette p) {
+  Color on(Set<WidgetState> states, Color yes, Color no) =>
+      states.contains(WidgetState.selected) ? yes : no;
+  final button = TextButton.styleFrom(
+    foregroundColor: p.text,
+    textStyle: const TextStyle(
+      fontFamily: _body,
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+    ),
+  );
+  RoundedRectangleBorder round(double radius) =>
+      RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+  return TimePickerThemeData(
+    backgroundColor: p.surface,
+    shape: round(30),
+    helpTextStyle: TextStyle(
+      fontFamily: _body,
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      color: p.text,
+    ),
+    hourMinuteShape: round(20),
+    hourMinuteTextStyle: display(48),
+    hourMinuteColor: WidgetStateColor.resolveWith(
+      (states) => on(states, p.button, p.inset),
+    ),
+    hourMinuteTextColor: WidgetStateColor.resolveWith(
+      (states) => on(states, p.onButton, p.text),
+    ),
+    dayPeriodShape: round(20),
+    dayPeriodBorderSide: BorderSide(color: p.line),
+    dayPeriodTextStyle: const TextStyle(
+      fontFamily: _body,
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+    ),
+    dayPeriodColor: WidgetStateColor.resolveWith(
+      (states) => on(states, p.button, p.surface),
+    ),
+    dayPeriodTextColor: WidgetStateColor.resolveWith(
+      (states) => on(states, p.onButton, p.muted),
+    ),
+    dialBackgroundColor: p.inset,
+    dialHandColor: Palette.green,
+    dialTextColor: WidgetStateColor.resolveWith(
+      (states) => on(states, Palette.ink, p.text),
+    ),
+    entryModeIconColor: p.muted,
+    cancelButtonStyle: button,
+    confirmButtonStyle: button,
   );
 }
 

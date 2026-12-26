@@ -9,6 +9,7 @@ import 'package:lifestreak/core/store.dart';
 import 'package:lifestreak/features/account/account_service.dart';
 import 'package:lifestreak/features/habits/earlier_icons.dart';
 import 'package:lifestreak/features/heatmap/heat_grid.dart';
+import 'package:lifestreak/features/pro/shop.dart';
 import 'package:lifestreak/features/reminders/reminder_service.dart';
 import 'package:lifestreak/main.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,11 +66,40 @@ class FakeReminders implements ReminderService {
   Future<void> schedule(List<DateTime> times) async => this.times = times;
 }
 
+class FakeShop implements Shop {
+  final _changes = StreamController<void>.broadcast();
+  String? sells = r'$9.99';
+  bool paid = false;
+  bool offline = false;
+  Future<BuyResult> Function()? onBuy;
+
+  @override
+  Stream<void> get changes => _changes.stream;
+  @override
+  Future<String?> price() async => sells;
+  @override
+  Future<bool> owned() async => offline ? throw 'offline' : paid;
+  @override
+  Future<BuyResult> buy() => onBuy!();
+  @override
+  Future<bool> restore() async => paid;
+  @override
+  bool get canManage => true;
+  @override
+  Future<void> manage() async => paid = false;
+
+  void becomePaid() {
+    paid = true;
+    _changes.add(null);
+  }
+}
+
 Future<void> open(
   WidgetTester tester,
   Store store, {
   AccountService? accounts,
   ReminderService? reminders,
+  Shop? shop,
 }) async {
   tester.view.physicalSize = const Size(390, 844) * 3;
   tester.view.devicePixelRatio = 3;
@@ -81,6 +111,7 @@ Future<void> open(
         storeProvider.overrideWithValue(store),
         accountServiceProvider.overrideWithValue(accounts),
         reminderServiceProvider.overrideWithValue(reminders),
+        shopProvider.overrideWithValue(shop),
         nowProvider.overrideWithValue(() => now),
       ],
       child: const LifestreakApp(),
@@ -254,12 +285,13 @@ void main() {
       tester,
     ) async {
       final store = MemoryStore({
+        'reminder_times': '08:00',
         'habit_list':
             '[${[for (var i = 0; i < 14; i++) '{"id":"h$i","name":"A fairly long habit name number $i"}'].join(',')}]',
       });
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await open(tester, store);
+      await open(tester, store, reminders: FakeReminders(), shop: FakeShop());
       tester.view.physicalSize = const Size(320, 568) * 3;
       await tester.pumpAndSettle();
       await tester.tap(find.text('Your week').hitTestable());
@@ -269,6 +301,12 @@ void main() {
       await tester.tap(label('Heatmap'));
       await tester.pumpAndSettle();
       await tester.tap(label('Settings').hitTestable());
+      await tester.pumpAndSettle();
+      await scrollTo(tester, 'Lifestreak Pro');
+      await tester.tap(find.text('Lifestreak Pro'));
+      await tester.pumpAndSettle();
+      await scrollTo(tester, 'Restore an earlier purchase');
+      await tester.tap(label('Close'));
       await tester.pumpAndSettle();
     });
   }
@@ -423,7 +461,7 @@ void main() {
     await tester.pump(settle);
     await tester.pumpAndSettle();
     expect(find.text('One more for a perfect week.'), findsOne);
-    expect(label('6 of the last 7 days were perfect'), findsOne);
+    expect(label('6 of 7 perfect days in a row'), findsOne);
     await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
@@ -449,41 +487,59 @@ void main() {
     expect(find.text('7 perfect days in a row.'), findsOne);
   });
 
-  testWidgets('the reminder can be set, moved and switched off', (
-    tester,
-  ) async {
+  testWidgets('a reminder can be added, moved and removed', (tester) async {
     final reminders = FakeReminders()..allowed = false;
     final store = MemoryStore({'habit_list': oldList, 'welcomed': true});
     await open(tester, store, reminders: reminders);
     await tester.tap(label('Settings').hitTestable());
     await tester.pumpAndSettle();
-    await tester.tap(label('Daily reminder'));
-    await tester.pumpAndSettle();
+    Future<void> add() async {
+      await tester.tap(label('Add a reminder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+    }
+
+    await add();
     expect(find.textContaining('isn’t letting'), findsOne);
     expect(reminders.times, isEmpty);
 
     reminders.allowed = true;
-    await tester.tap(label('Daily reminder'));
-    await tester.pumpAndSettle();
+    await add();
     expect(find.textContaining('isn’t letting'), findsNothing);
-    expect(store.read('reminder_time'), '20:00');
+    expect(store.read('reminder_times'), '20:00');
     expect(reminders.times, hasLength(30));
     expect(reminders.times.first, DateTime(2026, 12, 25, 20));
     expect(reminders.times.last, DateTime(2027, 1, 23, 20));
 
-    await tester.tap(find.text('Time'));
+    await tester.tap(find.text('Every day at 8:00 PM'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('AM'));
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     // 8 in the morning has passed, so the first one is tomorrow.
-    expect(store.read('reminder_time'), '08:00');
+    expect(store.read('reminder_times'), '08:00');
     expect(reminders.times.first, DateTime(2026, 12, 26, 8));
 
-    await tester.tap(label('Daily reminder'));
+    await tester.tap(label('Remove the 8:00 AM reminder'));
     await tester.pumpAndSettle();
-    expect(store.read('reminder_time'), isNull);
+    expect(store.read('reminder_times'), isNull);
     expect(reminders.times, isEmpty);
+  });
+
+  testWidgets('several reminders stay under the phone’s limit', (tester) async {
+    final reminders = FakeReminders();
+    await open(
+      tester,
+      MemoryStore({
+        'habit_list': oldList,
+        'reminder_times': '06:00,08:00,12:00,15:00,18:00,21:30',
+      }),
+      reminders: reminders,
+    );
+    expect(reminders.times.length, 58); // two of today's have passed
+    expect(reminders.times.first, DateTime(2026, 12, 25, 12));
+    expect([...reminders.times]..sort(), reminders.times);
   });
 
   testWidgets('the reminder skips a day once every habit is done', (
@@ -492,7 +548,7 @@ void main() {
     final reminders = FakeReminders();
     await open(
       tester,
-      MemoryStore({'habit_list': oldList, 'reminder_time': '21:30'}),
+      MemoryStore({'habit_list': oldList, 'reminder_times': '21:30'}),
       reminders: reminders,
     );
     expect(reminders.times.first, DateTime(2026, 12, 25, 21, 30));
@@ -508,5 +564,125 @@ void main() {
     await tester.tap(find.text('Run'));
     await tester.pumpAndSettle();
     expect(reminders.times.first, DateTime(2026, 12, 25, 21, 30));
+  });
+
+  const threeHabits =
+      '[{"id":"h_1","name":"Read"},{"id":"h_2","name":"Run"},{"id":"h_3","name":"Rest"}]';
+
+  testWidgets('a fourth habit needs Pro, and buying it lifts the limit', (
+    tester,
+  ) async {
+    final shop = FakeShop();
+    final store = MemoryStore({'habit_list': oldList});
+    await open(tester, store, shop: shop);
+    Future<void> tapNew() async {
+      await tester.tap(label('New habit'));
+      await tester.pumpAndSettle();
+    }
+
+    await tapNew();
+    await tester.enterText(find.byType(TextField), 'Rest');
+    await tester.pump();
+    await tester.tap(find.text('Create habit'));
+    await tester.pumpAndSettle();
+    await tapNew();
+    expect(find.text('Three is a start.\nGo unlimited.'), findsOne);
+    expect(find.text(r'$9.99'), findsOne);
+
+    shop.onBuy = () async => BuyResult.cancelled;
+    await scrollTo(tester, 'Get Pro');
+    await tester.tap(find.text('Get Pro'));
+    await tester.pumpAndSettle();
+    expect(find.text('Get Pro'), findsOne);
+
+    shop.onBuy = () async => throw 'declined';
+    await tester.tap(find.text('Get Pro'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('didn’t go through'), findsOne);
+
+    shop.onBuy = () async {
+      shop.paid = true;
+      return BuyResult.bought;
+    };
+    await tester.tap(find.text('Get Pro'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('You have Pro'), findsOne);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tapNew();
+    expect(find.text('Create habit'), findsOne);
+    expect(store.read('pro'), true);
+  });
+
+  testWidgets('a purchase approved later still arrives', (tester) async {
+    final shop = FakeShop()..onBuy = () async => BuyResult.waiting;
+    await open(tester, MemoryStore({'habit_list': threeHabits}), shop: shop);
+    await tester.tap(label('New habit'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'Get Pro');
+    await tester.tap(find.text('Get Pro'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Waiting for approval'), findsOne);
+    shop.becomePaid();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('You have Pro'), findsOne);
+  });
+
+  testWidgets('Pro works offline, and its end keeps every habit', (
+    tester,
+  ) async {
+    final shop = FakeShop()..offline = true;
+    final store = MemoryStore({'habit_list': threeHabits, 'pro': true});
+    await open(tester, store, shop: shop);
+    await tester.tap(label('New habit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Fourth');
+    await tester.pump();
+    await tester.tap(find.text('Create habit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fourth'), findsOne);
+
+    shop.offline = false;
+    await open(tester, store, shop: shop);
+    expect(store.read('pro'), isNull);
+    expect(find.text('Fourth'), findsOne);
+    await tester.tap(label('New habit'));
+    await tester.pumpAndSettle();
+    expect(find.text('Create habit'), findsNothing);
+    expect(find.textContaining('Three is a start'), findsOne);
+  });
+
+  testWidgets('no price: try again, or restore an earlier purchase', (
+    tester,
+  ) async {
+    final shop = FakeShop()..sells = null;
+    await open(
+      tester,
+      MemoryStore({'habit_list': threeHabits, 'reminder_times': '20:00'}),
+      reminders: FakeReminders(),
+      shop: shop,
+    );
+    await tester.tap(label('Settings').hitTestable());
+    await tester.pumpAndSettle();
+    // The second reminder is part of Pro.
+    await tester.tap(label('Add a reminder'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('can’t reach'), findsOne);
+    shop.sells = r'$9.99';
+    await scrollTo(tester, 'Try again');
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.text(r'$9.99'), findsOne);
+    await scrollTo(tester, 'Restore an earlier purchase');
+    await tester.tap(find.text('Restore an earlier purchase'));
+    await tester.pumpAndSettle();
+    expect(find.text('No earlier purchase was found.'), findsOne);
+    shop.paid = true;
+    await tester.tap(find.text('Restore an earlier purchase'));
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'Manage or cancel');
+    await tester.tap(find.text('Manage or cancel'));
+    await tester.pumpAndSettle();
+    expect(find.text('Get Pro'), findsOne);
   });
 }

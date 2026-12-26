@@ -9,6 +9,9 @@ import '../account/account_service.dart';
 import '../account/sign_in_page.dart';
 import '../habits/habit_form.dart';
 import '../habits/habits_controller.dart';
+import '../pro/pro_controller.dart';
+import '../pro/pro_page.dart';
+import '../pro/shop.dart';
 import '../reminders/reminder_section.dart';
 import '../sync/sync_controller.dart';
 import 'legal_page.dart';
@@ -88,6 +91,35 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     return SubPage(
       title: 'Settings',
       children: [
+        if (ref.watch(shopProvider) != null)
+          Panel(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+            child: Press(
+              label: 'Lifestreak Pro',
+              onTap: () => ProPage.open(context),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 64),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Lifestreak Pro', style: display(18)),
+                          Muted(
+                            ref.watch(proProvider)
+                                ? 'Yearly plan, active'
+                                : 'Unlimited habits and more reminders',
+                          ),
+                        ],
+                      ),
+                    ),
+                    LineIcon(Ico.go, size: 20, color: p.muted),
+                  ],
+                ),
+              ),
+            ),
+          ),
         const ReminderSection(),
         const SectionTitle('Appearance'),
         Choices(
