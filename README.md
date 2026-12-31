@@ -18,14 +18,19 @@ Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` ma
 - **Heatmap:** last 90 days, week, month, quarter and year, in green or red to green. Pick a past day and use the pen to correct it.
 - **Streaks:** per habit and per day, with bronze, silver and gold at 7, 30 and 100 days.
 - **Rewards:** a full-screen moment once a day when every habit is done, a perfect week after seven of those, and a card on the day a streak badge is earned.
+- **Daily message:** one short line on Today after the first tick, the same all day.
+- **Last week:** a card on Today when a new week starts, until it is opened. Later it is under Your week.
+- **Rounds:** a stretch of 7, 14 or 30 days over all habits, started from Your week. When it ends, look back and start again, or don't.
+- **Meaningful days:** the star on the heatmap marks a day. Friends never see these.
+- **When a streak ends:** after three days or more, a card on Today opens a page to look back and close it, or to fill in a forgotten yesterday.
 - **Reminders:** a message at the times you choose, quiet once every habit is done. On iPhone and Android only.
-- **Friends:** swap a code, say yes, and compare your week, month and year. Friends see daily totals, streaks and your name, never the names of your habits. Removing a friend also changes your code.
-- **Shared habits:** offer a habit to a friend, who can join or say no. Either one's tick counts for both. If both ticked, undoing asks first and undoes both. Whoever stops sharing leaves the other a copy with its history.
+- **Friends:** swap a code, say yes, and compare your day, week, month, quarter and year, or see every day on a full heatmap. Friends see daily totals, streaks and your name, never the names of your habits. Removing a friend also changes your code.
+- **Shared habits:** offer a new habit, or one you already have, to a friend, who can join or say no. A habit you already had keeps its history, which the friend can see. Either one's tick counts for both. If both ticked, undoing asks first and undoes both. Whoever stops sharing leaves the other a copy with its history.
 - **Snooze:** one gentle reminder a day to a friend about an unfinished shared habit. It shows inside their app; there is no message on the lock screen, because that needs a server.
 - **Lifestreak Pro:** free for 3 habits and 1 reminder, without limits and with friends in the yearly plan. If Pro ends, nothing already there is taken away.
 - **Settings:** light, dark or system look, heatmap colours, first day of the week.
 - **Account (optional):** sign in with an email and password through Firebase, choose a new password by email, sign out, delete the account.
-- **Syncing (optional):** while signed in, habits and ticks are kept the same on every device. The app works offline and catches up later. If two devices change the same thing, the later change wins.
+- **Syncing (optional):** while signed in, habits, ticks, rounds and meaningful days are kept the same on every device. The app works offline and catches up later. If two devices change the same thing, the later change wins.
 
 A score is the number of habits done. Habits are always saved on the device; syncing adds a copy in the account.
 

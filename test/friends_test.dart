@@ -329,6 +329,63 @@ void main() {
     expect(ben.own, isEmpty);
   });
 
+  test('a habit of my own can be shared, and keeps its history', () async {
+    final (ana, ben) = await pair();
+    await ana.box.read(habitsProvider.notifier).add(name: 'Read', icon: 'book');
+    for (var ago = 0; ago < 3; ago++) {
+      await ana.box
+          .read(habitsProvider.notifier)
+          .toggle(ana.id('Read'), today - ago);
+    }
+    final habit = ana.box.read(habitsProvider).habits.single;
+    await ana.friends.shareMine(
+      ana.state.accepted.single,
+      habit,
+      name: 'Read together',
+      icon: 'book',
+    );
+    expect(ana.own, isEmpty);
+    expect(ana.names, ['Read together']);
+    int streak() =>
+        ana.box.read(progressProvider).habitStreak(ana.id('Read together'));
+    expect(streak(), 3);
+    await ana.settle();
+    await ben.settle();
+
+    // Joining counts from that day on, for Ben.
+    await ben.friends.join(ben.state.offered.single.id);
+    await ben.settle();
+    expect(ben.box.read(progressProvider).doneOn(today - 1), 0);
+    expect(ben.done('Read together'), isTrue);
+
+    // Stopping gives Ana a copy with everything in it.
+    await ben.friends.leave(ben.id('Read together'));
+    await ben.settle();
+    await ana.settle();
+    expect(ana.own, ['Read together']);
+    expect(streak(), 3);
+  });
+
+  test('a habit of my own comes back when the friend says no', () async {
+    final (ana, ben) = await pair();
+    final own = ana.box.read(habitsProvider.notifier);
+    await own.add(name: 'Read', icon: 'book');
+    await own.toggle(ana.id('Read'), today - 2);
+    await ana.friends.shareMine(
+      ana.state.accepted.single,
+      ana.box.read(habitsProvider).habits.single,
+      name: 'Read',
+      icon: 'book',
+    );
+    await ana.settle();
+    await ben.settle();
+    await ben.friends.leave(ben.state.offered.single.id);
+    await ben.settle();
+    await ana.settle();
+    expect(ana.own, ['Read']);
+    expect(ana.done('Read', today - 2), isTrue);
+  });
+
   test('days before joining don’t count for whoever joined later', () async {
     final (ana, ben) = await pair();
     await ana.friends.share(
@@ -721,6 +778,14 @@ void main() {
       expect(find.text('Ben is 14 ahead'), findsOne);
       await tap(tester, label('Day'));
       expect(find.text('Ben is 2 ahead'), findsOne);
+      await tap(tester, label('Quarter'));
+      expect(find.textContaining('Ben is'), findsOne);
+      await tap(tester, find.text('See every day'));
+      expect(find.text('2 of 2 habits'), findsOne);
+      for (final tab in ['You', 'Week', 'Month', 'Quarter', 'Year']) {
+        await tap(tester, label(tab));
+      }
+      await back(tester);
       await tap(tester, find.text('Remove friend'));
       await tap(tester, find.text('Remove'));
       expect(find.text('Bring a friend'), findsOne);
@@ -767,6 +832,23 @@ void main() {
       expect(cloud.habits.values.single.leftBy, 'ana');
     });
 
+    testWidgets('share a habit that is already there', (tester) async {
+      ben();
+      await open(tester, as: 'ana');
+      await tap(tester, label('New habit'));
+      await tester.enterText(find.byType(TextField), 'Swim');
+      await tap(tester, find.text('Create habit'));
+      expect(cloud.habits, isEmpty);
+      await tester.longPress(find.text('Swim'));
+      await tester.pumpAndSettle();
+      await tap(tester, find.text('Me and Ben'));
+      expect(find.textContaining('Ben will be asked to join'), findsOne);
+      await tap(tester, find.text('Save'));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(find.text('Swim'), findsOne);
+      expect(cloud.habits.values.single.name, 'Swim');
+    });
+
     for (final (theme, text) in [
       (ThemeMode.light, 1.0),
       (ThemeMode.dark, 2.0),
@@ -801,6 +883,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         await tap(tester, label(RegExp('^Ben, .*Compare')));
+        await tap(tester, find.text('See every day'));
+        await back(tester);
         await tap(tester, find.text('Remove friend'));
         await back(tester);
         await tap(tester, find.text('Add a friend'));

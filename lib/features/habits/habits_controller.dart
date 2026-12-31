@@ -8,6 +8,7 @@ import '../../core/day.dart';
 import '../../core/progress.dart';
 import '../../core/store.dart';
 import '../friends/friends_controller.dart';
+import '../moments/marks.dart';
 import '../sync/journal.dart';
 import '../sync/sync_remote.dart' show Row;
 import 'earlier_icons.dart';
@@ -177,17 +178,19 @@ class HabitsController extends Notifier<HabitsState> {
     }
   }
 
-  /// Deletes every habit, here and in the account if there is one.
+  /// Deletes every habit and mark, here and in the account if there is one.
   Future<void> deleteAll() async {
     await _journal.record([
       for (final habit in state.habits) SyncJournal.habit(habit.id),
     ]);
+    await ref.read(marksProvider.notifier).deleteAll();
     await _clearStored();
   }
 
   /// Empties this device only, and unlinks it from any account.
   Future<void> clear() async {
     await _journal.forget();
+    await ref.read(marksProvider.notifier).clear();
     await _clearStored();
   }
 

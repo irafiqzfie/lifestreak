@@ -200,6 +200,13 @@ const redToGreenRamp = [
   Color(0xFFF2B61C), Color(0xFF4CC970), Color(0xFF0E8145),
 ];
 
+/// A friend's days are blue, to tell them from mine.
+const friendBlue = Color(0xFF66B7E8);
+const blueRamp = [
+  Color(0xFFE4E8E5), Color(0xFFD3EBFB), Color(0xFFA5D7F7), friendBlue, //
+  Color(0xFF3192CB), Color(0xFF176A9B), Color(0xFF0B4468),
+];
+
 /// Which shade a day gets. Any progress is visible, and only a full day gets
 /// the last shade.
 int shadeFor(int done, int total) {

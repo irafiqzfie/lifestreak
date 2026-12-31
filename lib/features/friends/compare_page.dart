@@ -14,14 +14,9 @@ import '../streaks/week_page.dart';
 import 'attempts.dart';
 import 'avatar.dart';
 import 'friend.dart';
+import 'friend_heat_page.dart';
 import 'friends_controller.dart';
 import 'together_page.dart';
-
-const _friendBlue = Color(0xFF66B7E8);
-const _blueRamp = [
-  Color(0xFFE4E8E5), Color(0xFFD3EBFB), Color(0xFFA5D7F7), _friendBlue, //
-  Color(0xFF3192CB), Color(0xFF176A9B), Color(0xFF0B4468),
-];
 
 /// My totals next to one friend's.
 class ComparePage extends ConsumerStatefulWidget {
@@ -137,10 +132,12 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
       title: 'You and $name',
       children: [
         Choices<HeatRange?>(
+          fit: true,
           options: const {
             null: 'Day',
             HeatRange.week: 'Week',
             HeatRange.month: 'Month',
+            HeatRange.quarter: 'Quarter',
             HeatRange.year: 'Year',
           },
           value: _range,
@@ -163,7 +160,7 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
                     greenRamp,
                   ),
                   const SizedBox(width: 22),
-                  half(name, Avatar(name, id: friend.id), b, theirs, _blueRamp),
+                  half(name, Avatar(name, id: friend.id), b, theirs, blueRamp),
                 ],
               ),
               const SizedBox(height: 20),
@@ -180,7 +177,7 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
                               left: i == 1 && a > 0 ? 4 : 0,
                             ),
                             decoration: BoxDecoration(
-                              color: i == 0 ? Palette.green : _friendBlue,
+                              color: i == 0 ? Palette.green : friendBlue,
                               borderRadius: BorderRadius.circular(9),
                             ),
                           ),
@@ -211,7 +208,14 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        if (theirs != null)
+          BigButton(
+            'See every day',
+            quiet: true,
+            onTap: () => FriendHeatPage.open(context, friend.id),
+          )
+        else
+          const SizedBox(height: 14),
         Table(
           defaultVerticalAlignment: TableCellVerticalAlignment.middle,
           columnWidths: const {1: FlexColumnWidth(1.5)},

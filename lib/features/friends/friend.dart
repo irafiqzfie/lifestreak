@@ -227,7 +227,7 @@ class SharedHabit {
 
 /// What a friend may see: how many habits were done each day, and no names.
 @immutable
-class Totals {
+class Totals implements DayCounts {
   const Totals({
     required this.name,
     required this.from,
@@ -264,7 +264,9 @@ class Totals {
   final int streak, best;
   final Day? lastActive;
 
+  @override
   int doneOn(Day day) => _at(done, day);
+  @override
   int totalOn(Day day) => _at(total, day);
   int _at(List<int> list, Day day) {
     final i = day.number - from.number;

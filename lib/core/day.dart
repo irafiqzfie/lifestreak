@@ -41,9 +41,11 @@ extension type const Day(int number) {
 
   String get weekdayShort => weekdayNames[weekday - 1].substring(0, 3);
 
+  /// Such as "25 December".
+  String get short => '$dayOfMonth ${monthNames[month - 1]}';
+
   /// Such as "Friday 25 December".
-  String get long =>
-      '${weekdayNames[weekday - 1]} $dayOfMonth ${monthNames[month - 1]}';
+  String get long => '${weekdayNames[weekday - 1]} $short';
 }
 
 const weekdayNames = [

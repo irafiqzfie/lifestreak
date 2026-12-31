@@ -8,6 +8,7 @@ import '../account/account_service.dart';
 import '../account/sign_in_page.dart';
 import '../habits/dial.dart';
 import '../habits/habits_controller.dart';
+import '../moments/marks.dart';
 import '../settings/settings_controller.dart';
 import 'preview.dart';
 import 'sample.dart';
@@ -77,6 +78,10 @@ class WelcomePage extends ConsumerWidget {
                               .replaceAll(
                                 sampleHabits(ref.read(todayProvider)),
                               );
+                          await addSampleMarks(
+                            ref.read(marksProvider.notifier),
+                            ref.read(todayProvider),
+                          );
                           enter();
                         },
                       ),

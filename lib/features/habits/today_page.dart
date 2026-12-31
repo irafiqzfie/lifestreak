@@ -6,6 +6,9 @@ import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../home/home_shell.dart';
+import '../moments/daily_message.dart';
+import '../moments/moment_card.dart';
+import '../moments/round_page.dart';
 import '../streaks/week_page.dart';
 import 'dial.dart';
 import 'habit.dart';
@@ -53,6 +56,7 @@ class TodayPage extends ConsumerWidget {
           streak: progress.dayStreak,
         ),
         const SizedBox(height: 14),
+        const MomentCard(),
         if (habits.isEmpty)
           const _FirstHabit()
         else
@@ -79,6 +83,20 @@ class TodayPage extends ConsumerWidget {
             child: Muted('Hold a habit to edit it', align: TextAlign.center),
           ),
         // Below the list, so the habits never move under a finger.
+        if (dailyMessage(progress) case final message?)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: display(18),
+              ),
+            ),
+          ),
+        const RoundCard(),
         if (n > 0)
           if (streakBadges.where((b) => b.$2 == progress.dayStreak).firstOrNull
               case (final name, final goal, final colour)?)
