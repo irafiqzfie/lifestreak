@@ -1,0 +1,94 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/day.dart';
+import '../../core/theme.dart';
+import '../../core/widgets.dart';
+import '../habits/day_page.dart';
+import '../habits/habits_controller.dart';
+import '../streaks/week_page.dart';
+import 'figures.dart';
+import 'marks.dart';
+
+/// A calm goodbye to a streak that ended, before the next one starts.
+class StreakEndPage extends ConsumerWidget {
+  const StreakEndPage(this.from, this.to, {super.key});
+  final Day from, to;
+
+  static Future<void> open(BuildContext context, Day from, Day to) =>
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute<void>(builder: (_) => StreakEndPage(from, to)));
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final progress = ref.watch(progressProvider);
+    void close() => Navigator.of(context).pop();
+    if (progress.endedStreak?.to != to) {
+      // The missed day was filled in after all.
+      return SubPage(
+        title: 'Your streak',
+        children: [
+          const SizedBox(height: 40),
+          Text(
+            progress.dayStreak > 0
+                ? '${count(progress.dayStreak, 'day')}, and still going'
+                : 'Nothing to close here',
+            textAlign: TextAlign.center,
+            style: display(28),
+          ),
+          const SizedBox(height: 28),
+          BigButton('Carry on', onTap: close),
+        ],
+      );
+    }
+    final length = to.number - from.number + 1;
+    final badge = streakBadges.where((b) => length >= b.$2).lastOrNull;
+    return SubPage(
+      title: 'A streak ended',
+      children: [
+        const SizedBox(height: 24),
+        Text(
+          '$length',
+          textAlign: TextAlign.center,
+          style: display(120, height: 1),
+        ),
+        Text('days in a row', textAlign: TextAlign.center, style: display(24)),
+        const SizedBox(height: 4),
+        Muted(
+          '${from.short} to ${to.short}',
+          size: 16,
+          align: TextAlign.center,
+        ),
+        const SizedBox(height: 28),
+        Figures({
+          'habits done': progress.score(from, to),
+          'perfect days': progress.perfectDays(from, to),
+        }),
+        const SizedBox(height: 28),
+        Text(
+          '${badge == null ? '' : 'Your ${badge.$1} badge stays. '}'
+          'Every one of these days still counts, and they stay on your '
+          'heatmap. The next streak starts with one tick.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 17),
+        ),
+        const SizedBox(height: 28),
+        BigButton(
+          'Close this streak',
+          onTap: () {
+            ref.read(marksProvider.notifier).closeStreak(to);
+            close();
+          },
+        ),
+        // Filling in one day only helps when that is all that was missed.
+        if (progress.today.number - to.number == 2)
+          BigButton(
+            'I just forgot to tick yesterday',
+            quiet: true,
+            onTap: () => DayPage.open(context, to + 1),
+          ),
+      ],
+    );
+  }
+}

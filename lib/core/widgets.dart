@@ -117,24 +117,37 @@ class RoundButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.on,
   });
   final Ico icon;
   final String label;
+
+  /// For a button that switches something on and off.
+  final bool? on;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Press(
     onTap: onTap,
     label: label,
+    selected: on,
     child: Container(
       width: 48,
       height: 48,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: Palette.of(context).surface,
+        color: on ?? false
+            ? Palette.of(context).button
+            : Palette.of(context).surface,
         shape: BoxShape.circle,
       ),
-      child: LineIcon(icon, size: 23, color: Palette.of(context).text),
+      child: LineIcon(
+        icon,
+        size: 23,
+        color: on ?? false
+            ? Palette.of(context).onButton
+            : Palette.of(context).text,
+      ),
     ),
   );
 }

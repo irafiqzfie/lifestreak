@@ -7,6 +7,9 @@ import '../../core/progress.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../habits/habits_controller.dart';
+import '../moments/marks.dart';
+import '../moments/review_page.dart';
+import '../moments/round_page.dart';
 
 /// Name, days in a row, and colour of each badge.
 const streakBadges = [
@@ -28,6 +31,7 @@ class WeekPage extends ConsumerWidget {
     final progress = ref.watch(progressProvider);
     final habits = ref.watch(allHabitsProvider).habits;
     final today = progress.today;
+    final lastWeek = lastWeekStart(ref);
     final change = progress.weekScore - progress.lastWeekScore;
     return SubPage(
       title: 'Your week',
@@ -63,7 +67,31 @@ class WeekPage extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
-        _WeekBars(progress),
+        WeekBars(progress, to: today),
+        const SizedBox(height: 14),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+          child: Column(
+            children: [
+              _More(
+                name: 'Round',
+                note: switch (ref.watch(marksProvider).round) {
+                  null => 'Pick 7, 14 or 30 days',
+                  final round when round.isOver(today) => 'Finished',
+                  final round =>
+                    'Day ${round.dayNumber(today)} of ${round.length}',
+                },
+                onTap: () => RoundPage.open(context),
+              ),
+              if (progress.activeDays(lastWeek, lastWeek + 6) > 0)
+                _More(
+                  name: 'Last week',
+                  note: '${lastWeek.short} to ${(lastWeek + 6).short}',
+                  onTap: () => ReviewPage.open(context, ref),
+                ),
+            ],
+          ),
+        ),
         const SectionTitle('Streaks'),
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
@@ -132,16 +160,52 @@ class WeekPage extends ConsumerWidget {
   }
 }
 
-class _WeekBars extends StatelessWidget {
-  const _WeekBars(this.progress);
+/// A line that opens another page.
+class _More extends StatelessWidget {
+  const _More({required this.name, required this.note, required this.onTap});
+  final String name, note;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Press(
+    onTap: onTap,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    height: 1.25,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Muted(note),
+              ],
+            ),
+          ),
+          LineIcon(Ico.go, size: 20, color: Palette.of(context).muted),
+        ],
+      ),
+    ),
+  );
+}
+
+/// The seven days up to [to].
+class WeekBars extends StatelessWidget {
+  const WeekBars(this.progress, {super.key, required this.to});
   final Progress progress;
+  final Day to;
 
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
-    final days = [
-      for (var d = progress.today - 6; d <= progress.today; d += 1) d,
-    ];
+    final days = [for (var d = to - 6; d <= to; d += 1) d];
     return Panel(
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
       child: Row(

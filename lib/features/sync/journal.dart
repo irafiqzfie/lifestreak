@@ -46,6 +46,12 @@ class SyncJournal {
   Map<String, String> get waiting => Map.unmodifiable(_waiting);
 
   static String habit(String id) => 'habit:$id';
+  static const _mark = 'mark:';
+  static String mark(String key) => '$_mark$key';
+
+  /// The mark a change is about, or null when it is about something else.
+  static String? markOf(String change) =>
+      change.startsWith(_mark) ? change.substring(_mark.length) : null;
   static String log(String id, Day day) => 'log:${day.key}:$id';
 
   bool isWaiting(String change) => _waiting.containsKey(change);

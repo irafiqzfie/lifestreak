@@ -7,6 +7,7 @@ import 'package:lifestreak/core/day.dart';
 import 'package:lifestreak/core/store.dart';
 import 'package:lifestreak/features/account/account_service.dart';
 import 'package:lifestreak/features/habits/habits_controller.dart';
+import 'package:lifestreak/features/moments/marks.dart';
 import 'package:lifestreak/features/sync/journal.dart';
 import 'package:lifestreak/features/sync/sync_controller.dart';
 import 'package:lifestreak/features/sync/sync_remote.dart';
@@ -22,6 +23,8 @@ class FakeCloud implements SyncRemote {
 
   /// Runs once, in the middle of the next push.
   Future<void> Function()? during;
+
+  final marks = <String, Map<String, Mark>>{};
 
   List<Row> rows(SyncTable table) => _tables[table]!.values.toList();
 
@@ -71,6 +74,19 @@ class FakeCloud implements SyncRemote {
           row,
     ];
   }
+
+  @override
+  Future<void> pushMarks(String account, Map<String, Mark> marks) async {
+    if (offline) throw StateError('offline');
+    final saved = this.marks[account] ??= {};
+    marks.forEach((key, mark) {
+      if (mark.at.compareTo(saved[key]?.at ?? '') >= 0) saved[key] = mark;
+    });
+  }
+
+  @override
+  Future<Map<String, Mark>> pullMarks(String account) async =>
+      offline ? throw StateError('offline') : {...?marks[account]};
 }
 
 class Accounts implements AccountService {
@@ -119,6 +135,8 @@ class Device {
   HabitsController get habits => box.read(habitsProvider.notifier);
   HabitsState get state => box.read(habitsProvider);
   SyncStatus get status => box.read(syncProvider);
+  MarksController get moments => box.read(marksProvider.notifier);
+  Marks get marks => box.read(marksProvider);
   List<String> get names => [for (final habit in state.habits) habit.name];
   bool done(String name, [Day? day]) => state.isDone(id(name), day ?? today);
   String id(String name) =>
@@ -246,6 +264,48 @@ void main() {
     await phone.sync();
     await tablet.sync();
     expect(tablet.names, isEmpty);
+  });
+
+  test('meaningful days, rounds and closed moments reach every device, and the '
+      'later change wins', () async {
+    final (phone, tablet) = await pair();
+    await phone.moments.toggleMeaningful(today);
+    await phone.moments.toggleMeaningful(today - 3);
+    await phone.moments.startRound(today - 1, 14);
+    await phone.moments.setReviewed(today - 11);
+    await phone.moments.closeStreak(today - 5);
+    await phone.sync();
+    await tablet.sync();
+    expect(tablet.marks.meaningful, {today, today - 3});
+    expect(tablet.marks.round!.last, today + 12);
+    expect(tablet.marks.reviewed, today - 11);
+    expect(tablet.marks.closedStreak, today - 5);
+
+    cloud.offline = true;
+    now = now.add(const Duration(seconds: 1));
+    await tablet.moments.toggleMeaningful(today);
+    now = now.add(const Duration(seconds: 1));
+    await phone.moments.toggleMeaningful(today);
+    await phone.moments.toggleMeaningful(today);
+    await phone.moments.endRound();
+    cloud.offline = false;
+    await phone.sync();
+    await tablet.sync();
+    await phone.sync();
+    for (final device in [phone, tablet]) {
+      expect(device.marks.meaningful, {today, today - 3});
+      expect(device.marks.round, isNull);
+      expect(Device(cloud, store: device.store).marks.meaningful, {
+        today,
+        today - 3,
+      });
+    }
+
+    await phone.habits.deleteAll();
+    await phone.sync();
+    await tablet.sync();
+    expect(tablet.marks.meaningful, isEmpty);
+    expect(tablet.marks.closedStreak, isNull);
   });
 
   test('two people sharing a phone are never mixed', () async {

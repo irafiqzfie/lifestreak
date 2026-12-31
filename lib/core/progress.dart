@@ -1,8 +1,14 @@
 import 'day.dart';
 
+/// How many habits there were, and how many were done, on any day.
+abstract interface class DayCounts {
+  int doneOn(Day day);
+  int totalOn(Day day);
+}
+
 /// Every score and streak in the app, worked out from which habits were done
 /// on which days.
-class Progress {
+class Progress implements DayCounts {
   Progress({
     required this.today,
     required Map<String, Set<Day>> logs,
@@ -31,9 +37,11 @@ class Progress {
   Day? get firstDay => _firstDay;
 
   /// Habits done on [day]. This is also the daily score.
+  @override
   int doneOn(Day day) => _counts[day] ?? 0;
 
   /// Habits that existed on [day].
+  @override
   int totalOn(Day day) => _starts.where((start) => start <= day).length;
 
   bool isPerfect(Day day) => doneOn(day) > 0 && doneOn(day) == totalOn(day);
@@ -55,12 +63,45 @@ class Progress {
     return sum;
   }
 
+  /// Days with at least one habit done.
+  int activeDays(Day from, Day to) {
+    var sum = 0;
+    for (var day = from; day <= to; day += 1) {
+      if (doneOn(day) > 0) sum++;
+    }
+    return sum;
+  }
+
+  /// Days on which the habit [id] was done.
+  int habitDays(String id, Day from, Day to) =>
+      (_logs[id] ?? const <Day>{}).where((d) => from <= d && d <= to).length;
+
   int get weekScore => score(today - 6, today);
   int get lastWeekScore => score(today - 13, today - 7);
 
   /// Days in a row with at least one habit done.
   int get dayStreak => _currentStreak((day) => doneOn(day) > 0);
   int get bestDayStreak => _longestStreak(_counts.keys);
+
+  /// The last run of active days that is over, however short.
+  ({Day from, Day to})? get endedStreak {
+    final first = _firstDay;
+    if (first == null) return null;
+    bool active(Day day) => doneOn(day) > 0;
+    var day = active(today) ? today : today - 1;
+    while (active(day)) {
+      day -= 1;
+    }
+    while (first <= day && !active(day)) {
+      day -= 1;
+    }
+    if (day < first) return null;
+    final to = day;
+    while (active(day)) {
+      day -= 1;
+    }
+    return (from: day + 1, to: to);
+  }
 
   /// Perfect days in a row.
   int get perfectRun => _currentStreak(isPerfect);

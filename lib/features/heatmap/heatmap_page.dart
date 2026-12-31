@@ -10,6 +10,7 @@ import '../../core/widgets.dart';
 import '../habits/day_page.dart';
 import '../habits/habits_controller.dart';
 import '../home/home_shell.dart';
+import '../moments/marks.dart';
 import '../settings/settings_controller.dart';
 import '../streaks/week_page.dart';
 import 'heat_grid.dart';
@@ -99,43 +100,22 @@ class _HeatCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final green = colours == HeatColours.green;
     final ramp = green ? greenRamp : redToGreenRamp;
-    final blocks = blocksFor(range, progress.today, sunday: sunday);
-    final (across, gap, radius) = switch (range) {
-      HeatRange.days90 => (1, 4.0, 6.0),
-      HeatRange.week || HeatRange.month => (1, 6.0, 12.0),
-      HeatRange.quarter => (2, 4.0, 6.0),
-      HeatRange.year => (3, 3.0, 3.5),
-    };
-    const between = 14.0;
     return Panel(
       color: Colors.white,
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LayoutBuilder(
-            builder: (context, box) => Wrap(
-              spacing: between,
-              runSpacing: between,
-              children: [
-                for (final block in blocks)
-                  SizedBox(
-                    width: ((box.maxWidth - between * (across - 1)) / across)
-                        .floorToDouble(),
-                    child: HeatGrid(
-                      block: block,
-                      progress: progress,
-                      ramp: ramp,
-                      selected: selected,
-                      onPick: onPick,
-                      gap: gap,
-                      radius: radius,
-                      showNumbers:
-                          range == HeatRange.week || range == HeatRange.month,
-                    ),
-                  ),
-              ],
-            ),
+          HeatBlocks(
+            range: range,
+            today: progress.today,
+            counts: progress,
+            describe: (day) => describeDay(progress, day),
+            ramp: ramp,
+            selected: selected,
+            sunday: sunday,
+            marked: ref.watch(marksProvider).meaningful,
+            onPick: onPick,
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -204,13 +184,14 @@ class _Small extends StatelessWidget {
       Text(text, style: TextStyle(fontSize: 13, color: Palette.light.muted));
 }
 
-class _DayLine extends StatelessWidget {
+class _DayLine extends ConsumerWidget {
   const _DayLine({required this.progress, required this.day});
   final Progress progress;
   final Day day;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final starred = ref.watch(marksProvider).meaningful.contains(day);
     final done = progress.doneOn(day), total = progress.totalOn(day);
     final canEdit = day < progress.today && progress.firstDay != null;
     return Padding(
@@ -235,7 +216,10 @@ class _DayLine extends StatelessWidget {
                             fontWeight: FontWeight.w700,
                           ),
                         ),
-                        Muted(describeDay(progress, day)),
+                        Muted(
+                          '${describeDay(progress, day)}'
+                          '${starred ? '. A meaningful day' : ''}',
+                        ),
                       ],
                     ),
                   ),
@@ -258,6 +242,13 @@ class _DayLine extends StatelessWidget {
                 ],
               ),
             ),
+          ),
+          const SizedBox(width: 10),
+          RoundButton(
+            icon: Ico.star,
+            label: 'Meaningful day',
+            on: starred,
+            onTap: () => ref.read(marksProvider.notifier).toggleMeaningful(day),
           ),
           if (canEdit) ...[
             const SizedBox(width: 10),

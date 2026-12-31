@@ -45,6 +45,15 @@ service cloud.firestore {
         }
       }
 
+      // Meaningful days, the round, and which closing moments were seen.
+      match /marks/all {
+        allow read, delete: if mine();
+        allow create, update: if mine()
+          && request.resource.data.keys().hasOnly(['marks'])
+          && request.resource.data.marks is map
+          && request.resource.data.marks.size() <= 5000;
+      }
+
       // The name and friend code this person chose.
       match /friends/profile {
         allow read, delete: if mine();

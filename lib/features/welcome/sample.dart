@@ -3,6 +3,15 @@ import 'dart:math';
 import '../../core/day.dart';
 import '../habits/habit.dart';
 import '../habits/habits_controller.dart';
+import '../moments/marks.dart';
+
+/// A round that has just begun, and some meaningful days.
+Future<void> addSampleMarks(MarksController marks, Day today) async {
+  await marks.startRound(today - 4, 14);
+  for (final ago in const [3, 12, 26, 47, 71]) {
+    await marks.toggleMeaningful(today - ago);
+  }
+}
 
 /// Six made-up habits with a year of history, for looking around.
 HabitsState sampleHabits(Day today) {

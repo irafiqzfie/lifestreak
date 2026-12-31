@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../account/account_service.dart';
 import '../habits/habits_controller.dart';
+import '../moments/marks.dart';
 import 'journal.dart';
 import 'sync_remote.dart';
 
@@ -121,6 +122,7 @@ class SyncController extends Notifier<SyncStatus> {
   Future<void> _exchange(SyncRemote remote, String account) async {
     final journal = ref.read(journalProvider);
     final habits = ref.read(habitsProvider.notifier);
+    final marks = ref.read(marksProvider.notifier);
     // Signing out or switching account half way must not mix two people.
     bool stillSame() =>
         ref.mounted &&
@@ -128,9 +130,16 @@ class SyncController extends Notifier<SyncStatus> {
         journal.owner == account;
 
     if (journal.owner == null) {
-      await journal.claim(account, habits.everyChange());
+      await journal.claim(account, [
+        ...habits.everyChange(),
+        ...marks.everyChange(),
+      ]);
     }
-    final sending = journal.waiting;
+    final sending = <String, String>{}, sendingMarks = <String, String>{};
+    journal.waiting.forEach((change, time) {
+      (SyncJournal.markOf(change) == null ? sending : sendingMarks)[change] =
+          time;
+    });
     final out = habits.rowsFor(sending);
     // Habits go first, because history rows point at them.
     if (out.habits.isNotEmpty) {
@@ -156,5 +165,15 @@ class SyncController extends Notifier<SyncStatus> {
     if (newest != null) {
       await journal.reached(newest.toUtc().toIso8601String());
     }
+
+    if (!stillSame()) return;
+    if (sendingMarks.isNotEmpty) {
+      await remote.pushMarks(account, marks.marksFor(sendingMarks));
+      if (!stillSame()) return;
+      await journal.sent(sendingMarks);
+    }
+    final fromAccount = await remote.pullMarks(account);
+    if (!stillSame()) return;
+    await marks.applyRemote(fromAccount, journal.isWaiting);
   }
 }

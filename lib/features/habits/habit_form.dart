@@ -65,9 +65,13 @@ class _HabitFormState extends ConsumerState<HabitForm> {
         .where((friend) => friend.pair == _pair)
         .firstOrNull;
     if (widget.habit case final habit?) {
-      habit.partner == null
-          ? habits.edit(habit.id, name: name, icon: _icon)
-          : friends.edit(habit.id, name: name, icon: _icon);
+      if (habit.partner != null) {
+        friends.edit(habit.id, name: name, icon: _icon);
+      } else if (friend != null) {
+        friends.shareMine(friend, habit, name: name, icon: _icon);
+      } else {
+        habits.edit(habit.id, name: name, icon: _icon);
+      }
     } else if (friend != null) {
       friends.share(friend, name: name, icon: _icon);
     } else {
@@ -177,7 +181,9 @@ class _HabitFormState extends ConsumerState<HabitForm> {
               ),
           ],
         ),
-        if (isNew && friends.active && friends.accepted.isNotEmpty) ...[
+        if (widget.habit?.partner == null &&
+            friends.active &&
+            friends.accepted.isNotEmpty) ...[
           const SectionTitle('Who’s in?'),
           Wrap(
             spacing: 10,
@@ -191,11 +197,16 @@ class _HabitFormState extends ConsumerState<HabitForm> {
                 ]),
             ],
           ),
-          if (_pair != null)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(4, 10, 4, 0),
+          if (friends.accepted.where((f) => f.pair == _pair).firstOrNull
+              case final friend?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
               child: Muted(
-                'Either of you can tick it, and it counts for both.',
+                isNew
+                    ? 'Either of you can tick it, and it counts for both.'
+                    : '${friends.nameOf(friend)} will be asked to join, and '
+                          'can see its name and the days you did it. After '
+                          'that, either of you can tick it for both.',
               ),
             ),
         ],

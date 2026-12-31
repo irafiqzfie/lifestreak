@@ -26,6 +26,8 @@ enum LegalText {
         '• Your email address, to sign you in',
         '• Your habits and the days you did them, to keep them the same on '
             'your devices',
+        '• The days you mark as meaningful, your round, and which look-backs '
+            'you have seen',
         'Google Firebase stores this for us, and your habits are kept in '
             'Singapore. Google also handles your password, which we never see, '
             'and technical details such as your IP address, to keep accounts '
@@ -41,7 +43,8 @@ enum LegalText {
             'and did each day, and your streaks. They don’t see the names of '
             'your own habits or your email address.',
         '• For a habit you share, both of you see its name, who did it on '
-            'which day, and the reminders you send each other about it.',
+            'which day, and the reminders you send each other about it. If you '
+            'share a habit you already had, that includes its earlier days.',
         '• Anyone with an account who has your friend code can see your name. '
             'Removing a friend changes your code.',
         '• When you stop sharing a habit, your friend keeps it with its '

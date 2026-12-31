@@ -2,6 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 typedef Row = Map<String, dynamic>;
 
+/// A short text kept under a name, and when it was set. Empty once removed.
+typedef Mark = ({String value, String at});
+
 /// The two kinds of rows an account holds.
 enum SyncTable { habits, logs }
 
@@ -12,6 +15,10 @@ abstract class SyncRemote {
 
   /// Every row changed since [cursor], and possibly some older ones.
   Future<List<Row>> pull(SyncTable table, String account, String? cursor);
+
+  /// Saves marks, except where the account has a later one.
+  Future<void> pushMarks(String account, Map<String, Mark> marks);
+  Future<Map<String, Mark>> pullMarks(String account);
 }
 
 /// Keeps habits in Cloud Firestore, laid out to stay within its free plan:
@@ -19,6 +26,8 @@ abstract class SyncRemote {
 /// - `users/<account>/habits/<habit>`: one document for each habit
 /// - `users/<account>/years/<habit>_<year>`: a year of that habit's days, so
 ///   that opening the app on a new phone reads a few documents, not thousands
+/// - `users/<account>/marks/all`: meaningful days, the round, and which
+///   closing moments were seen
 class FirebaseSyncRemote implements SyncRemote {
   const FirebaseSyncRemote(this._db);
   final FirebaseFirestore _db;
@@ -31,6 +40,9 @@ class FirebaseSyncRemote implements SyncRemote {
       _db.collection('users/$account/habits');
   CollectionReference<Row> _years(String account) =>
       _db.collection('users/$account/years');
+
+  DocumentReference<Row> _marks(String account) =>
+      _db.doc('users/$account/marks/all');
 
   /// Habit ids can hold characters that Firestore doesn't allow in names.
   static String _name(String habit) => Uri.encodeComponent(habit);
@@ -163,10 +175,38 @@ class FirebaseSyncRemote implements SyncRemote {
       },
   ];
 
+  @override
+  Future<void> pushMarks(String account, Map<String, Mark> marks) => _db
+      .runTransaction((change) async {
+        final saved = _readMarks((await change.get(_marks(account))).data());
+        final newer = {
+          for (final MapEntry(:key, value: mark) in marks.entries)
+            if (mark.at.compareTo(saved[key]?.at ?? '') >= 0)
+              key: {'value': mark.value, 'at': mark.at},
+        };
+        // Merging an empty map would wipe the saved one.
+        if (newer.isEmpty) return;
+        change.set(_marks(account), {'marks': newer}, SetOptions(merge: true));
+      })
+      .timeout(_patience);
+
+  @override
+  Future<Map<String, Mark>> pullMarks(String account) async => _readMarks(
+    (await _marks(account).get(_fromServer).timeout(_patience)).data(),
+  );
+
+  static Map<String, Mark> _readMarks(Row? data) => {
+    if (data?['marks'] case final Map marks)
+      for (final MapEntry(:key, :value) in marks.entries)
+        if (value case {'value': String value, 'at': String at})
+          '$key': (value: value, at: at),
+  };
+
   /// Deletes everything the account holds.
   Future<void> erase(String account) async {
     await _erase(_years(account));
     await _erase(_habits(account));
+    await _marks(account).delete().timeout(_patience);
   }
 
   Future<void> _erase(Query<Row> query) async {
