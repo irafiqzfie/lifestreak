@@ -33,3 +33,15 @@ class Habit {
     'created': created.key,
   };
 }
+
+/// Names and icons to begin with. An empty Today offers the first three.
+const habitIdeas = [
+  ('Drink water', 'drop'),
+  ('Read 10 pages', 'book'),
+  ('Go for a walk', 'walk'),
+  ('Exercise', 'run'),
+  ('Meditate', 'leaf'),
+  ('Write a journal', 'pen'),
+  ('Cook at home', 'pot'),
+  ('Sleep on time', 'moon'),
+];

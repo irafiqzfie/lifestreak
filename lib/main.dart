@@ -23,7 +23,7 @@ import 'features/settings/settings_controller.dart';
 import 'features/sync/sync_controller.dart';
 import 'features/sync/sync_remote.dart';
 import 'features/welcome/preview.dart';
-import 'features/welcome/welcome_page.dart';
+import 'features/welcome/first_steps.dart';
 
 Future<void> main() async {
   // The preview runs inside another page, which owns the address bar.
@@ -106,7 +106,7 @@ class LifestreakApp extends ConsumerWidget {
           color: Palette.of(context).ground,
           child: AnimatedSwitcher(
             duration: motion(context, Pace.move),
-            child: ready ? const HomeShell() : const WelcomePage(),
+            child: ready ? const HomeShell() : const FirstSteps(),
           ),
         ),
       ),

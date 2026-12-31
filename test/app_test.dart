@@ -155,11 +155,16 @@ void main() {
     await open(tester, store);
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
+    await scrollTo(tester, 'Write my own');
     await tester.tap(find.text('Write my own'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '  Stretch ');
     await tester.pump();
-    await tester.tap(find.text('Create habit'));
+    await tester.tap(find.text('Add habit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Start today'));
     await tester.pumpAndSettle();
 
     expect(label('0 of 1 habits done today. Tap one to start'), findsOne);
