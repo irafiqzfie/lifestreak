@@ -1,6 +1,8 @@
 rules_version = '2';
 
-// Each person can reach only their own habits. Everything else stays closed.
+// Each person can reach only their own habits. Two people who agreed to be
+// friends can also see each other's totals and the habits they share.
+// Everything else stays closed.
 service cloud.firestore {
   match /databases/{database}/documents {
     match /users/{person} {
@@ -41,6 +43,167 @@ service cloud.firestore {
             && year.year is string && year.year.size() == 4
             && year.days is map && year.days.size() <= 366;
         }
+      }
+
+      // The name and friend code this person chose.
+      match /friends/profile {
+        allow read, delete: if mine();
+        allow create, update: if mine()
+          && request.resource.data.keys().hasOnly(['name', 'code'])
+          && isName(request.resource.data.name)
+          && isCode(request.resource.data.code);
+      }
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+    function isName(name) {
+      return name is string && name.size() > 0 && name.size() <= 40;
+    }
+    function isCode(code) {
+      return code is string && code.matches('^[A-Z2-9]{8}$');
+    }
+
+    // Who a friend code belongs to. Codes can be looked up, never listed.
+    match /codes/{code} {
+      allow get: if request.auth != null;
+      allow create, update: if request.auth != null && isCode(code)
+        && (resource == null || resource.data.owner == me())
+        && request.resource.data.keys().hasOnly(['owner', 'name'])
+        && request.resource.data.owner == me()
+        && isName(request.resource.data.name);
+      allow delete: if request.auth != null && resource.data.owner == me();
+    }
+
+    // What friends see: daily totals, without any habit names.
+    match /people/{person} {
+      allow get: if request.auth != null
+        && (me() == person || areFriends(pairOf(me(), person)));
+      allow delete: if request.auth != null && me() == person;
+      allow create, update: if request.auth != null && me() == person
+        && request.resource.data.keys().hasOnly(['name', 'from', 'done',
+            'total', 'streak', 'best', 'last_active'])
+        && isName(request.resource.data.name)
+        && request.resource.data.from is string
+        && request.resource.data.from.size() == 10
+        && request.resource.data.done is list
+        && request.resource.data.done.size() <= 500
+        && request.resource.data.total is list
+        && request.resource.data.total.size() <= 500
+        && request.resource.data.streak is int
+        && request.resource.data.best is int
+        && request.resource.data.last_active is string
+        && request.resource.data.last_active.size() <= 10;
+    }
+
+    function pairOf(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+    function areFriends(pair) {
+      return exists(/databases/$(database)/documents/pairs/$(pair))
+        && get(/databases/$(database)/documents/pairs/$(pair)).data.state
+          == 'friends';
+    }
+
+    // Two people, named after both of their accounts in alphabetical order.
+    match /pairs/{pair} {
+      function isMember() {
+        return request.auth != null && me() in pair.split('_');
+      }
+      function changes() {
+        return request.resource.data.diff(resource.data).affectedKeys();
+      }
+
+      allow get, delete: if isMember();
+      allow list: if request.auth != null && me() in resource.data.people;
+
+      // Asking takes the other person's code.
+      allow create: if isMember() && isRequest();
+      function isRequest() {
+        let asked = request.resource.data;
+        let other = asked.people[0] == me() ? asked.people[1] : asked.people[0];
+        return asked.keys().hasOnly(['people', 'names', 'asked_by', 'code',
+            'state', 'snoozes', 'touched_at'])
+          && asked.people is list && asked.people.size() == 2
+          && other != me() && pair == pairOf(me(), other)
+          && asked.asked_by == me() && asked.state == 'asked'
+          && isCode(asked.code)
+          && get(/databases/$(database)/documents/codes/$(asked.code))
+            .data.owner == other
+          && asked.names.keys().hasOnly(asked.people)
+          && isName(asked.names[me()]) && isName(asked.names[other])
+          && asked.snoozes.size() == 0
+          && asked.touched_at == request.time;
+      }
+
+      allow update: if isMember()
+        && request.resource.data.touched_at == request.time
+        && (isYes() || isTouch());
+      // Only the person who was asked can say yes.
+      function isYes() {
+        return resource.data.state == 'asked'
+          && resource.data.asked_by != me()
+          && request.resource.data.state == 'friends'
+          && changes().hasOnly(['state', 'touched_at']);
+      }
+      function isTouch() {
+        return resource.data.state == 'friends'
+          && changes().hasOnly(['snoozes', 'touched_at'])
+          && (!changes().hasAny(['snoozes']) || isSnooze());
+      }
+      // One gentle reminder a day. The app counts calendar days; this only
+      // stops anyone sending many.
+      function isSnooze() {
+        let now = request.resource.data.snoozes;
+        let before = resource.data.snoozes;
+        return now.diff(before).affectedKeys().hasOnly([me()])
+          && now[me()].keys().hasOnly(['habit', 'day', 'at'])
+          && now[me()].habit is string && now[me()].habit.size() <= 200
+          && now[me()].day is string && now[me()].day.size() == 10
+          && now[me()].at == request.time
+          && (!(me() in before)
+            || (before[me()].day != now[me()].day
+              && request.time > before[me()].at + duration.value(4, 'h')));
+      }
+
+      match /habits/{habit} {
+        allow read, delete: if isMember();
+        allow create: if isMember() && areFriends(pair) && isShared()
+          && request.resource.data.made_by == me()
+          && request.resource.data.joined.keys().hasOnly([me()])
+          && request.resource.data.left_by in ['', me()];
+        allow update: if isMember() && areFriends(pair) && isShared()
+          && request.resource.data.made_by == resource.data.made_by
+          // Nobody can join for the other person, or make them leave.
+          && request.resource.data.joined.diff(resource.data.joined)
+            .affectedKeys().hasOnly([me()])
+          && (request.resource.data.left_by == resource.data.left_by
+            || (resource.data.left_by == ''
+              && request.resource.data.left_by == me()));
+
+        function isShared() {
+          let shared = request.resource.data;
+          return shared.keys().hasOnly(['id', 'name', 'icon', 'made_by',
+              'joined', 'left_by', 'changed_at'])
+            && shared.id is string && shared.id.size() <= 200
+            && shared.name is string && shared.name.size() <= 500
+            && shared.icon is string && shared.icon.size() <= 100
+            && shared.joined is map
+            && shared.changed_at is string && shared.changed_at.size() <= 40;
+        }
+      }
+
+      match /years/{year} {
+        allow read, delete: if isMember();
+        allow create, update: if isMember() && areFriends(pair)
+          && request.resource.data.keys().hasOnly(['habit_id', 'year', 'days'])
+          && request.resource.data.habit_id is string
+          && request.resource.data.habit_id.size() <= 200
+          && request.resource.data.year is string
+          && request.resource.data.year.size() == 4
+          && request.resource.data.days is map
+          && request.resource.data.days.size() <= 366;
       }
     }
   }

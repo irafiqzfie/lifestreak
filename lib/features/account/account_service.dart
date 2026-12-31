@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../firebase_config.dart';
+import '../friends/friends_remote.dart';
 import '../sync/sync_remote.dart';
 
 typedef Account = ({String id, String email});
@@ -134,6 +135,7 @@ class FirebaseAccountService implements AccountService {
     await user.reauthenticateWithCredential(
       EmailAuthProvider.credential(email: user.email!, password: password),
     );
+    await FirebaseFriendsRemote(database).eraseAll(user.uid);
     await FirebaseSyncRemote(database).erase(user.uid);
     await user.delete();
   });

@@ -6,6 +6,7 @@ class Habit {
     required this.name,
     required this.icon,
     required this.created,
+    this.partner,
   });
 
   final String id;
@@ -14,6 +15,9 @@ class Habit {
   /// A key of `habitIcons`.
   final String icon;
   final Day created;
+
+  /// The friend this habit is shared with, or null for a habit of my own.
+  final String? partner;
 
   Habit copyWith({String? name, String? icon}) => Habit(
     id: id,

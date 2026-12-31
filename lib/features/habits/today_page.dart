@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
@@ -11,6 +10,7 @@ import '../streaks/week_page.dart';
 import 'dial.dart';
 import 'habit.dart';
 import 'habit_form.dart';
+import 'habit_tile.dart';
 import 'habits_controller.dart';
 import 'perfect_day_page.dart';
 
@@ -20,7 +20,7 @@ class TodayPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final today = ref.watch(todayProvider);
-    final state = ref.watch(habitsProvider);
+    final state = ref.watch(allHabitsProvider);
     final progress = ref.watch(progressProvider);
     final habits = state.habits;
     final done = [for (final habit in habits) state.isDone(habit.id, today)];
@@ -61,16 +61,13 @@ class TodayPage extends ConsumerWidget {
             child: Column(
               children: [
                 for (final (i, habit) in habits.indexed)
-                  HabitRow(
+                  HabitTile(
                     key: ValueKey(habit.id),
                     habit: habit,
+                    day: today,
                     done: done[i],
                     streak: progress.habitStreak(habit.id),
-                    onTap: () {
-                      HapticFeedback.lightImpact();
-                      ref.read(habitsProvider.notifier).toggle(habit.id, today);
-                      PerfectDayPage.celebrate(context, ref);
-                    },
+                    onChanged: () => PerfectDayPage.celebrate(context, ref),
                     onEdit: () => HabitForm.open(context, habit: habit),
                   ),
               ],
@@ -276,29 +273,24 @@ class HabitRow extends StatelessWidget {
     required this.habit,
     required this.done,
     required this.onTap,
-    this.streak,
+    this.note,
     this.onEdit,
   });
   final Habit habit;
   final bool done;
 
-  /// Left out when showing a day other than today.
-  final int? streak;
+  /// The small line below the name.
+  final String? note;
   final VoidCallback onTap;
   final VoidCallback? onEdit;
 
   @override
   Widget build(BuildContext context) {
-    final streakText = switch (streak) {
-      null => null,
-      0 => 'Start a streak',
-      final days => count(days, 'day'),
-    };
     return Press(
       onTap: onTap,
       onLongPress: onEdit,
       longPressHint: onEdit == null ? null : 'Edit',
-      label: streakText == null ? habit.name : '${habit.name}, $streakText',
+      label: note == null ? habit.name : '${habit.name}, $note',
       checked: done,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 60),
@@ -322,7 +314,7 @@ class HabitRow extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (streakText != null) Muted(streakText),
+                    if (note case final note?) Muted(note),
                   ],
                 ),
               ),

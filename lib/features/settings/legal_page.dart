@@ -10,7 +10,7 @@ enum LegalText {
     (
       '',
       [
-        'Last updated: 26 December 2026',
+        'Last updated: 31 December 2026',
         'Lifestreak keeps as little about you as it can. There are no ads and '
             'no tracking, and your data is never sold.',
       ],
@@ -33,6 +33,22 @@ enum LegalText {
       ],
     ),
     (
+      'With friends',
+      [
+        'Friends are optional too. If you use them, we also keep the name you '
+            'choose, your friend code, and who your friends are.',
+        '• People you accept as friends see your name, how many habits you had '
+            'and did each day, and your streaks. They don’t see the names of '
+            'your own habits or your email address.',
+        '• For a habit you share, both of you see its name, who did it on '
+            'which day, and the reminders you send each other about it.',
+        '• Anyone with an account who has your friend code can see your name. '
+            'Removing a friend changes your code.',
+        '• When you stop sharing a habit, your friend keeps it with its '
+            'history. When you remove a friend, you both do.',
+      ],
+    ),
+    (
       'Reminders',
       ['Your phone sends the reminders itself. Their times stay on it.'],
     ),
@@ -48,7 +64,8 @@ enum LegalText {
       [
         '• Erase everything in Settings deletes your habits.',
         '• Delete account in Settings deletes your account and everything '
-            'kept with it.',
+            'kept with it, including your friends. Friends keep their own '
+            'copy of habits you shared.',
       ],
     ),
     ('Contact', ['For questions or support:', supportEmail]),
@@ -57,7 +74,7 @@ enum LegalText {
     (
       '',
       [
-        'Last updated: 26 December 2026',
+        'Last updated: 31 December 2026',
         'By using Lifestreak, you agree to these Terms.',
       ],
     ),
@@ -76,16 +93,26 @@ enum LegalText {
       ],
     ),
     (
+      'Friends',
+      [
+        'Choose a name and habit names that are fine for the other person to '
+            'read. You can remove a friend at any time, and write to us about '
+            'anyone who misuses Lifestreak.',
+      ],
+    ),
+    (
       'Lifestreak Pro',
       [
         'Lifestreak is free for up to 3 habits and 1 reminder. Lifestreak Pro '
-            'is a yearly subscription for unlimited habits and more reminders.',
+            'is a yearly subscription for unlimited habits, more reminders and '
+            'friends.',
         '• You see the price before you buy. It is charged to your App Store '
             'or Google Play account.',
         '• It renews every year until you cancel. You can cancel in your App '
             'Store or Google Play settings, at least 24 hours before it renews.',
         '• Refunds are handled by the store you bought it from.',
-        '• If Pro ends, you keep the habits and reminders you already have.',
+        '• If Pro ends, you keep the habits, reminders and friends you already '
+            'have.',
       ],
     ),
     (

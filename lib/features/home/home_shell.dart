@@ -1,22 +1,25 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../friends/friends_controller.dart';
+import '../friends/friends_page.dart';
 import '../habits/habit_form.dart';
 import '../habits/today_page.dart';
 import '../heatmap/heatmap_page.dart';
 import '../settings/settings_page.dart';
 
 /// The main pages, side by side. Swipe or use the bar to move between them.
-class HomeShell extends StatefulWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> {
   final _pages = PageController();
   int _page = 0;
 
@@ -42,12 +45,15 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
+    final news = ref.watch(
+      friendsProvider.select((s) => s.asking.length + s.offered.length),
+    );
     final shadow = [
       BoxShadow(color: p.shadow, blurRadius: 32, offset: const Offset(0, 12)),
     ];
     Widget tab(int i, String name, Ico icon) => Expanded(
       child: Press(
-        label: name,
+        label: i == 2 && news > 0 ? '$name, $news waiting for you' : name,
         selected: _page == i,
         onTap: () => _go(i),
         child: AnimatedContainer(
@@ -62,7 +68,12 @@ class _HomeShellState extends State<HomeShell> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                LineIcon(icon, color: _page == i ? p.text : p.muted),
+                Badge(
+                  isLabelVisible: i == 2 && news > 0,
+                  backgroundColor: p.button,
+                  smallSize: 9,
+                  child: LineIcon(icon, color: _page == i ? p.text : p.muted),
+                ),
                 Text(
                   name,
                   textScaler: TextScaler.noScaling,
@@ -89,7 +100,7 @@ class _HomeShellState extends State<HomeShell> {
               PageView(
                 controller: _pages,
                 onPageChanged: (page) => setState(() => _page = page),
-                children: const [TodayPage(), HeatmapPage()],
+                children: const [TodayPage(), HeatmapPage(), FriendsPage()],
               ),
               Positioned(
                 left: 16,
@@ -109,6 +120,7 @@ class _HomeShellState extends State<HomeShell> {
                           children: [
                             tab(0, 'Today', Ico.today),
                             tab(1, 'Heatmap', Ico.grid),
+                            tab(2, 'Friends', Ico.people),
                           ],
                         ),
                       ),

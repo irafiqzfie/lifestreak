@@ -7,6 +7,7 @@ import '../../core/clock.dart';
 import '../../core/day.dart';
 import '../../core/progress.dart';
 import '../../core/store.dart';
+import '../friends/friends_controller.dart';
 import '../sync/journal.dart';
 import '../sync/sync_remote.dart' show Row;
 import 'earlier_icons.dart';
@@ -134,6 +135,23 @@ class HabitsController extends Notifier<HabitsState> {
   Future<void> delete(String id) async {
     await _journal.record([SyncJournal.habit(id)]);
     await _drop(id);
+  }
+
+  /// Takes in a habit that was shared until now, with its history.
+  Future<void> adopt(Habit habit, Set<Day> days) async {
+    if (state.habits.any((h) => h.id == habit.id)) return;
+    state = HabitsState(
+      habits: [...state.habits, habit],
+      logs: {...state.logs, habit.id: days},
+    );
+    await _journal.record([
+      SyncJournal.habit(habit.id),
+      for (final day in days) SyncJournal.log(habit.id, day),
+    ]);
+    await _saveList();
+    for (final day in days) {
+      await _storeLog(habit.id, day, true);
+    }
   }
 
   Future<void> _drop(String id) async {
@@ -274,8 +292,33 @@ final habitsProvider = NotifierProvider<HabitsController, HabitsState>(
   HabitsController.new,
 );
 
+/// My own habits, followed by the ones I share with friends.
+final allHabitsProvider = Provider<HabitsState>((ref) {
+  final own = ref.watch(habitsProvider);
+  final friends = ref.watch(friendsProvider);
+  final shared = friends.mine.toList();
+  if (shared.isEmpty) return own;
+  return HabitsState(
+    habits: [
+      ...own.habits,
+      for (final habit in shared)
+        Habit(
+          id: habit.id,
+          name: habit.name,
+          icon: habit.icon,
+          created: habit.joined[friends.me]!,
+          partner: friends.nameOf(friends.friendOf(habit)!),
+        ),
+    ],
+    logs: {
+      ...own.logs,
+      for (final habit in shared) habit.id: habit.daysFor(friends.me!),
+    },
+  );
+});
+
 final progressProvider = Provider<Progress>((ref) {
-  final state = ref.watch(habitsProvider);
+  final state = ref.watch(allHabitsProvider);
   return Progress(
     today: ref.watch(todayProvider),
     logs: state.logs,

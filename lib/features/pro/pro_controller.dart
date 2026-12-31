@@ -70,7 +70,12 @@ final canAddHabitProvider = Provider<bool>(
   (ref) =>
       ref.watch(shopProvider) == null ||
       ref.watch(proProvider) ||
-      ref.watch(habitsProvider.select((s) => s.habits.length)) < freeHabits,
+      ref.watch(allHabitsProvider.select((s) => s.habits.length)) < freeHabits,
+);
+
+/// Friends come with Pro. Friends already made stay, as habits do.
+final canAddFriendProvider = Provider<bool>(
+  (ref) => ref.watch(shopProvider) == null || ref.watch(proProvider),
 );
 final canAddReminderProvider = Provider<bool>(
   (ref) =>
