@@ -69,7 +69,7 @@ class StreakEndPage extends ConsumerWidget {
         Text(
           '${badge == null ? '' : 'Your ${badge.$1} badge stays. '}'
           'Every one of these days still counts, and they stay on your '
-          'heatmap. The next streak starts with one tick.',
+          'heatmap. ${progress.doneOn(progress.today) > 0 ? 'Today’s tick has already started the next one.' : 'The next streak starts with one tick.'}',
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 17),
         ),

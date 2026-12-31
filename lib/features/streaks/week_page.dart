@@ -49,8 +49,8 @@ class WeekPage extends ConsumerWidget {
                   children: [
                     Text(
                       change == 0
-                          ? 'Same as last week'
-                          : '${change.abs()} ${change > 0 ? 'more' : 'fewer'} than last week',
+                          ? 'Same as the 7 days before'
+                          : '${change.abs()} ${change > 0 ? 'more' : 'fewer'} than the 7 days before',
                       textAlign: TextAlign.right,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),

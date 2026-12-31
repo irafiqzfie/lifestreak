@@ -49,6 +49,8 @@ void main() {
     expect(message, isNotNull);
     expect(dailyMessage(progress([0, 1, 5, 9])), message);
     expect(dailyMessage(progress([0, 4])), isNot(message));
+    // The very first tick, long after the habit was made.
+    expect(dailyMessage(progress([0])), startsWith('That’s a start'));
   });
 
   test('a round knows its days', () {
@@ -170,7 +172,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(label('Meaningful day'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('A meaningful day'), findsOne);
+    expect(find.textContaining(', meaningful'), findsOne);
     expect(
       find.semantics.byLabel(RegExp('25 December.*, meaningful')),
       findsOne,
@@ -184,7 +186,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(label('Meaningful day'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('A meaningful day'), findsNothing);
+    expect(find.textContaining(', meaningful'), findsNothing);
   });
 
   for (final scale in [1.0, 2.0]) {

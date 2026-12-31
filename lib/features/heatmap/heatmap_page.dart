@@ -218,7 +218,7 @@ class _DayLine extends ConsumerWidget {
                         ),
                         Muted(
                           '${describeDay(progress, day)}'
-                          '${starred ? '. A meaningful day' : ''}',
+                          '${starred ? ', meaningful' : ''}',
                         ),
                       ],
                     ),
