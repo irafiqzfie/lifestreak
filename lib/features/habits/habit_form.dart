@@ -81,18 +81,18 @@ class _HabitFormState extends ConsumerState<HabitForm> {
   }
 
   Widget _who(String? pair, String name, List<Widget> faces) {
-    final p = Palette.of(context), on = _pair == pair;
+    final on = _pair == pair;
     return Press(
       label: name,
       selected: on,
-      onTap: () => setState(() => _pair = pair),
-      child: Container(
+      onTap: () {
+        if (!on) Feel.choose();
+        setState(() => _pair = pair);
+      },
+      child: ChoiceEdge(
+        on: on,
+        radius: 32,
         padding: const EdgeInsets.fromLTRB(8, 8, 18, 8),
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(32),
-          border: Border.all(width: 3, color: on ? p.text : p.surface),
-        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -164,9 +164,13 @@ class _HabitFormState extends ConsumerState<HabitForm> {
               Press(
                 label: '$label icon',
                 selected: key == _icon,
-                onTap: () => setState(() => _icon = key),
+                onTap: () {
+                  if (key != _icon) Feel.choose();
+                  setState(() => _icon = key);
+                },
                 child: AnimatedContainer(
-                  duration: motion(context, 200),
+                  duration: motion(context, Pace.move),
+                  curve: Pace.glide,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
@@ -197,18 +201,23 @@ class _HabitFormState extends ConsumerState<HabitForm> {
                 ]),
             ],
           ),
-          if (friends.accepted.where((f) => f.pair == _pair).firstOrNull
-              case final friend?)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-              child: Muted(
-                isNew
-                    ? 'Either of you can tick it, and it counts for both.'
-                    : '${friends.nameOf(friend)} will be asked to join, and '
-                          'can see its name and the days you did it. After '
-                          'that, either of you can tick it for both.',
+          Reveal(
+            child: switch (friends.accepted
+                .where((f) => f.pair == _pair)
+                .firstOrNull) {
+              null => null,
+              final friend => Padding(
+                padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                child: Muted(
+                  isNew
+                      ? 'Either of you can tick it, and it counts for both.'
+                      : '${friends.nameOf(friend)} will be asked to join, and '
+                            'can see its name and the days you did it. After '
+                            'that, either of you can tick it for both.',
+                ),
               ),
-            ),
+            },
+          ),
         ],
         const SizedBox(height: 28),
         ListenableBuilder(
@@ -220,14 +229,14 @@ class _HabitFormState extends ConsumerState<HabitForm> {
         ),
         if (widget.habit case final habit?) ...[
           const SizedBox(height: 8),
-          if (!_deleting)
-            BigButton(
+          AskFirst(
+            asking: _deleting,
+            button: BigButton(
               habit.partner == null ? 'Delete habit' : 'Stop sharing',
               quiet: true,
               onTap: () => setState(() => _deleting = true),
-            )
-          else
-            Panel(
+            ),
+            question: Panel(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -252,6 +261,7 @@ class _HabitFormState extends ConsumerState<HabitForm> {
                     habit.partner == null ? 'Delete for good' : 'Stop sharing',
                     color: Palette.danger,
                     onTap: () {
+                      Feel.remove();
                       habit.partner == null
                           ? ref.read(habitsProvider.notifier).delete(habit.id)
                           : ref.read(friendsProvider.notifier).leave(habit.id);
@@ -266,6 +276,7 @@ class _HabitFormState extends ConsumerState<HabitForm> {
                 ],
               ),
             ),
+          ),
         ],
       ],
     );

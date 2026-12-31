@@ -1,3 +1,5 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +30,7 @@ class ProPage extends ConsumerStatefulWidget {
 class _ProPageState extends ConsumerState<ProPage> {
   bool _loading = true, _busy = false;
   String? _price, _message;
+  int _problems = 0;
 
   String get _store => Theme.of(context).platform == TargetPlatform.android
       ? 'Google Play'
@@ -65,6 +68,7 @@ class _ProPageState extends ConsumerState<ProPage> {
     } catch (error) {
       debugPrint('$problem $error');
       message = problem;
+      _problems++;
     }
     if (!mounted) return;
     setState(() {
@@ -75,12 +79,18 @@ class _ProPageState extends ConsumerState<ProPage> {
 
   Future<void> _buy() => _run(
     () async => switch (await ref.read(proProvider.notifier).buy()) {
-      BuyResult.bought || BuyResult.cancelled => null,
+      BuyResult.bought => _thanks(),
+      BuyResult.cancelled => null,
       BuyResult.waiting =>
         'Waiting for approval. Pro starts as soon as it’s approved.',
     },
     'The purchase didn’t go through. Please try again.',
   );
+
+  String? _thanks() {
+    Feel.reward();
+    return null;
+  }
 
   Future<void> _restore() => _run(
     () async => await ref.read(proProvider.notifier).restore()
@@ -112,8 +122,12 @@ class _ProPageState extends ConsumerState<ProPage> {
                           height: 270 + safe.top,
                           width: double.infinity,
                           child: ClipRect(
-                            child: CustomPaint(
-                              painter: _PiecesPainter(full: pro),
+                            // With Pro, the rings light up from the inside.
+                            child: TweenAnimationBuilder<double>(
+                              tween: Tween(end: pro ? 1 : 0),
+                              duration: motion(context, Pace.grow * 2),
+                              builder: (context, t, _) =>
+                                  CustomPaint(painter: _PiecesPainter(t)),
                             ),
                           ),
                         ),
@@ -147,17 +161,24 @@ class _ProPageState extends ConsumerState<ProPage> {
                         children: [
                           Semantics(
                             header: true,
-                            child: Text(
+                            child: Rolling(
                               pro
                                   ? 'You have Pro.\nAdd all you like.'
                                   : 'Three is a start.\nGo unlimited.',
+                              align: Alignment.centerLeft,
                               style: display(30),
                             ),
                           ),
                           const SizedBox(height: 14),
                           const _Compare(),
                           const SizedBox(height: 16),
-                          ...pro ? _owned() : _forSale(),
+                          Swap(
+                            id: (pro, _price, _loading),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: pro ? _owned() : _forSale(),
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -202,7 +223,7 @@ class _ProPageState extends ConsumerState<ProPage> {
           align: TextAlign.center,
         ),
       ),
-    ..._note(),
+    _note(),
   ];
 
   List<Widget> _forSale() => [
@@ -225,7 +246,7 @@ class _ProPageState extends ConsumerState<ProPage> {
       ),
       const SizedBox(height: 14),
       BigButton(_busy ? 'One moment' : 'Get Pro', onTap: _busy ? null : _buy),
-      ..._note(),
+      _note(),
       const SizedBox(height: 12),
       Muted(
         'Renews every year at this price until you cancel. You can cancel in '
@@ -250,7 +271,7 @@ class _ProPageState extends ConsumerState<ProPage> {
           _load();
         },
       ),
-      ..._note(),
+      _note(),
     ],
     BigButton(
       'Restore an earlier purchase',
@@ -271,16 +292,7 @@ class _ProPageState extends ConsumerState<ProPage> {
     ),
   ];
 
-  List<Widget> _note() => [
-    if (_message case final message?)
-      Padding(
-        padding: const EdgeInsets.only(top: 12),
-        child: Semantics(
-          liveRegion: true,
-          child: Text(message, textAlign: TextAlign.center),
-        ),
-      ),
-  ];
+  Widget _note() => Notice(_message, problems: _problems);
 }
 
 class _Compare extends StatelessWidget {
@@ -332,8 +344,10 @@ class _Compare extends StatelessWidget {
 
 /// Half rings of pieces. Three are lit, or all of them with Pro.
 class _PiecesPainter extends CustomPainter {
-  const _PiecesPainter({required this.full});
-  final bool full;
+  const _PiecesPainter(this.t);
+
+  /// From three pieces lit to all of them.
+  final double t;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -344,9 +358,12 @@ class _PiecesPainter extends CustomPainter {
     for (final (ring, count) in const [6, 8, 10, 12, 14, 16].indexed) {
       final inner = 96.0 + ring * 62;
       final step = 180 / count;
+      // Each ring starts a little after the one inside it.
+      final on = Curves.easeOut.transform((t * 2.25 - ring * .25).clamp(0, 1));
       for (var i = 0; i < count; i++) {
-        final lit = full || (ring == 0 && i < freeHabits);
-        final fade = full ? 1 - ring * .16 : .22 - ring * .025;
+        final first = ring == 0 && i < freeHabits;
+        final lit = first || on > 0;
+        final fade = lerpDouble(.22 - ring * .025, 1 - ring * .16, on)!;
         paintPiece(
           canvas,
           ringPiece(
@@ -357,11 +374,12 @@ class _PiecesPainter extends CustomPainter {
             (i + 1) * step,
             gap: 6,
           ),
-          lit && !full
+          first
               ? Palette.green
               : Color.lerp(Palette.ink, Palette.green, fade.clamp(0.0, 1.0))!,
         );
         if (!lit || ring > 0) continue;
+        final drawn = first ? 1.0 : on;
         canvas.save();
         final middle = (i + .5) * step * 3.14159265 / 180;
         final at = Offset.fromDirection(3.14159265 + middle, inner + 28);
@@ -371,13 +389,14 @@ class _PiecesPainter extends CustomPainter {
           24,
           Palette.ink,
           weight: 2.8,
+          drawn: drawn,
         );
         canvas.restore();
       }
     }
     final number = TextPainter(
       text: TextSpan(
-        text: full ? '∞' : '$freeHabits',
+        text: t > 0 ? '∞' : '$freeHabits',
         style: display(64, color: Colors.white, height: 1),
       ),
       textDirection: TextDirection.ltr,
@@ -387,5 +406,5 @@ class _PiecesPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PiecesPainter old) => old.full != full;
+  bool shouldRepaint(_PiecesPainter old) => old.t != t;
 }

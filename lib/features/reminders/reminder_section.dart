@@ -19,6 +19,7 @@ class ReminderSection extends ConsumerStatefulWidget {
 
 class _ReminderSectionState extends ConsumerState<ReminderSection> {
   bool _refused = false;
+  int _refusals = 0;
 
   Future<TimeOfDay?> _pick(TimeOfDay from) =>
       showTimePicker(context: context, initialTime: from);
@@ -28,7 +29,11 @@ class _ReminderSectionState extends ConsumerState<ReminderSection> {
     final time = await _pick(const TimeOfDay(hour: 20, minute: 0));
     if (time == null || !mounted) return;
     final allowed = await ref.read(remindersProvider.notifier).add(time);
-    if (mounted) setState(() => _refused = !allowed);
+    if (!mounted) return;
+    setState(() {
+      _refused = !allowed;
+      if (_refused) _refusals++;
+    });
   }
 
   Future<void> _move(TimeOfDay from) async {
@@ -54,75 +59,97 @@ class _ReminderSectionState extends ConsumerState<ReminderSection> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final time in times)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Press(
-                        label: 'Every day at ${time.format(context)}, change',
-                        onTap: () => _move(time),
-                        child: ConstrainedBox(
-                          constraints: height,
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Every day at ${time.format(context)}',
-                              style: strong,
+              LiveColumn(
+                children: [
+                  for (final time in times)
+                    Row(
+                      key: ValueKey(time),
+                      children: [
+                        Expanded(
+                          child: Press(
+                            label:
+                                'Every day at ${time.format(context)}, change',
+                            onTap: () => _move(time),
+                            child: ConstrainedBox(
+                              constraints: height,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Every day at ${time.format(context)}',
+                                  style: strong,
+                                ),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ),
-                    Press(
-                      label: 'Remove the ${time.format(context)} reminder',
-                      onTap: () =>
-                          ref.read(remindersProvider.notifier).remove(time),
-                      child: SizedBox(
-                        width: 44,
-                        height: 56,
-                        child: Center(
-                          child: LineIcon(Ico.close, size: 20, color: p.muted),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              if (times.length < RemindersController.most)
-                Press(
-                  label: 'Add a reminder',
-                  onTap: _add,
-                  child: ConstrainedBox(
-                    constraints: height,
-                    child: const Row(
-                      children: [
-                        Expanded(child: Text('Add a reminder', style: strong)),
-                        SizedBox(
-                          width: 44,
-                          child: Center(
-                            child: LineIcon(Ico.plus, size: 20, weight: 2.4),
+                        Press(
+                          label: 'Remove the ${time.format(context)} reminder',
+                          onTap: () {
+                            Feel.remove();
+                            ref.read(remindersProvider.notifier).remove(time);
+                          },
+                          child: SizedBox(
+                            width: 44,
+                            height: 56,
+                            child: Center(
+                              child: LineIcon(
+                                Ico.close,
+                                size: 20,
+                                color: p.muted,
+                              ),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                ),
-              if (_refused)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: const Text(
-                      'Your phone isn’t letting Lifestreak send reminders. '
-                      'Allow notifications in the phone’s settings, then try '
-                      'again.',
-                    ),
-                  ),
-                )
-              else if (times.isNotEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 14),
-                  child: Muted('Quiet once all your habits are done.'),
-                ),
+                ],
+              ),
+              Reveal(
+                child: times.length >= RemindersController.most
+                    ? null
+                    : Press(
+                        label: 'Add a reminder',
+                        onTap: _add,
+                        child: ConstrainedBox(
+                          constraints: height,
+                          child: const Row(
+                            children: [
+                              Expanded(
+                                child: Text('Add a reminder', style: strong),
+                              ),
+                              SizedBox(
+                                width: 44,
+                                child: Center(
+                                  child: LineIcon(
+                                    Ico.plus,
+                                    size: 20,
+                                    weight: 2.4,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+              ),
+              Notice(
+                _refused
+                    ? 'Your phone isn’t letting Lifestreak send reminders. '
+                          'Allow notifications in the phone’s settings, then '
+                          'try again.'
+                    : null,
+                problems: _refusals,
+                padding: const EdgeInsets.only(bottom: 14),
+                align: TextAlign.start,
+              ),
+              Reveal(
+                child: _refused || times.isEmpty
+                    ? null
+                    : const Padding(
+                        padding: EdgeInsets.only(bottom: 14),
+                        child: Muted('Quiet once all your habits are done.'),
+                      ),
+              ),
             ],
           ),
         ),

@@ -219,7 +219,7 @@ class WeekBars extends StatelessWidget {
                 excludeSemantics: true,
                 child: Column(
                   children: [
-                    _bar(context, day),
+                    _bar(context, day, i),
                     const SizedBox(height: 8),
                     Text(
                       day.weekdayShort,
@@ -240,34 +240,42 @@ class WeekBars extends StatelessWidget {
     );
   }
 
-  Widget _bar(BuildContext context, Day day) {
+  /// Comes up from below, one day after the other.
+  Widget _bar(BuildContext context, Day day, int place) {
     const height = 184.0, least = 40.0;
     final done = progress.doneOn(day), total = progress.totalOn(day);
     final perfect = progress.isPerfect(day);
     return Container(
       height: height,
       alignment: Alignment.bottomCenter,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Palette.of(context).inset,
         borderRadius: BorderRadius.circular(20),
       ),
       child: done == 0
           ? null
-          : Container(
-              height: (height * done / total).clamp(least, height),
-              alignment: Alignment.topCenter,
-              padding: const EdgeInsets.only(top: 11),
-              decoration: BoxDecoration(
-                color: perfect ? Palette.deepGreen : Palette.green,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                '$done',
-                textScaler: TextScaler.noScaling,
-                style: display(
-                  17,
-                  height: 1,
-                  color: perfect ? Colors.white : Palette.ink,
+          : Grow(
+              place: place,
+              builder: (context, up) => Transform.translate(
+                offset: Offset(0, height * (1 - up)),
+                child: Container(
+                  height: (height * done / total).clamp(least, height),
+                  alignment: Alignment.topCenter,
+                  padding: const EdgeInsets.only(top: 11),
+                  decoration: BoxDecoration(
+                    color: perfect ? Palette.deepGreen : Palette.green,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '$done',
+                    textScaler: TextScaler.noScaling,
+                    style: display(
+                      17,
+                      height: 1,
+                      color: perfect ? Colors.white : Palette.ink,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -312,12 +320,15 @@ class StreakBadge extends StatelessWidget {
                 else
                   Padding(
                     padding: const EdgeInsets.all(3.5),
-                    child: CircularProgressIndicator(
-                      value: current / goal,
-                      strokeWidth: 7,
-                      strokeCap: StrokeCap.round,
-                      color: Palette.green,
-                      backgroundColor: p.idle,
+                    child: Grow(
+                      to: current / goal,
+                      builder: (context, value) => CircularProgressIndicator(
+                        value: value,
+                        strokeWidth: 7,
+                        strokeCap: StrokeCap.round,
+                        color: Palette.green,
+                        backgroundColor: p.idle,
+                      ),
                     ),
                   ),
                 Center(

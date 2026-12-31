@@ -19,7 +19,7 @@ class AppleButton extends StatelessWidget {
       label: _words,
       onTap: onTap,
       child: AnimatedOpacity(
-        duration: motion(context, 200),
+        duration: motion(context, Pace.quick),
         opacity: onTap == null ? .4 : 1,
         child: Container(
           height: _height,

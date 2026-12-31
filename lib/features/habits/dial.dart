@@ -52,7 +52,8 @@ void paintPiece(Canvas canvas, Path path, Color color, {double corner = 10}) {
     );
 }
 
-/// Today's half ring: one piece for each habit, green once it's done.
+/// Today's half ring: one piece for each habit. It fills with green from its
+/// middle, like the tick beside the habit.
 class Dial extends StatelessWidget {
   const Dial({super.key, required this.icons, required this.done});
   final List<Ico> icons;
@@ -69,26 +70,35 @@ class Dial extends StatelessWidget {
       child: FittedBox(
         child: SizedBox.fromSize(
           size: size,
-          child: Stack(
-            children: [
-              for (var i = 0; i < n; i++)
-                Positioned.fill(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(end: i < done.length && done[i] ? 1 : 0),
-                    duration: motion(context, 260),
-                    curve: Curves.easeOut,
-                    builder: (context, t, _) => CustomPaint(
-                      painter: _PiecePainter(
-                        index: i,
-                        of: n,
-                        icon: i < icons.length ? icons[i] : null,
-                        fill: Color.lerp(p.idle, Palette.green, t)!,
-                        ink: Color.lerp(p.idleInk, Palette.ink, t)!,
+          child: ClipRect(
+            // The pieces make room for a new habit, and close up after one
+            // is deleted.
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: 180 / n),
+              duration: motion(context, Pace.grow),
+              curve: Pace.glide,
+              builder: (context, step, _) => Stack(
+                children: [
+                  for (var i = 0; i < n; i++)
+                    Positioned.fill(
+                      child: Marked(
+                        on: i < done.length && done[i],
+                        builder: (context, fill, _) => CustomPaint(
+                          painter: _PiecePainter(
+                            index: i,
+                            of: n,
+                            step: step,
+                            icon: i < icons.length ? icons[i] : null,
+                            done: fill,
+                            idle: p.idle,
+                            idleInk: p.idleInk,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
-            ],
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -100,44 +110,63 @@ class _PiecePainter extends CustomPainter {
   const _PiecePainter({
     required this.index,
     required this.of,
+    required this.step,
     required this.icon,
-    required this.fill,
-    required this.ink,
+    required this.done,
+    required this.idle,
+    required this.idleInk,
   });
   final int index, of;
+
+  /// Degrees for each piece.
+  final double step, done;
   final Ico? icon;
-  final Color fill, ink;
+  final Color idle, idleInk;
 
   @override
   void paint(Canvas canvas, Size size) {
     const centre = Offset(179, 176);
     const inner = 116.0, outer = 169.0;
-    final step = 180 / of;
     final crowded = of > 10;
     final corner = crowded ? 5.0 : 10.0;
-    paintPiece(
-      canvas,
-      ringPiece(
-        centre,
-        inner,
-        outer,
-        index * step,
-        (index + 1) * step,
-        gap: crowded ? 3 : 5,
-        corner: corner,
-      ),
-      fill,
+    final piece = ringPiece(
+      centre,
+      inner,
+      outer,
+      index * step,
+      (index + 1) * step,
+      gap: crowded ? 3 : 5,
       corner: corner,
     );
+    final angle = math.pi + (index + .5) * step * math.pi / 180;
+    final at = centre + Offset(math.cos(angle), math.sin(angle)) * 142.5;
+    if (done < 1) paintPiece(canvas, piece, idle, corner: corner);
+    if (done > 0) {
+      canvas
+        ..save()
+        ..translate(at.dx, at.dy)
+        ..scale(done)
+        ..translate(-at.dx, -at.dy);
+      paintPiece(canvas, piece, Palette.green, corner: corner);
+      canvas.restore();
+    }
     final arc = 142.5 * step * math.pi / 180;
     final iconSize = math.min(24.0, arc - 10);
     if (icon == null || iconSize < 12) return;
-    final angle = math.pi + (index + .5) * step * math.pi / 180;
-    final at = centre + Offset(math.cos(angle), math.sin(angle)) * 142.5;
-    icon!.paint(canvas, at - Offset(iconSize / 2, iconSize / 2), iconSize, ink);
+    icon!.paint(
+      canvas,
+      at - Offset(iconSize / 2, iconSize / 2),
+      iconSize,
+      Color.lerp(idleInk, Palette.ink, done.clamp(0, 1))!,
+    );
   }
 
   @override
   bool shouldRepaint(_PiecePainter old) =>
-      old.fill != fill || old.ink != ink || old.of != of || old.icon != icon;
+      old.done != done ||
+      old.step != step ||
+      old.idle != idle ||
+      old.idleInk != idleInk ||
+      old.of != of ||
+      old.icon != icon;
 }

@@ -30,6 +30,7 @@ class PerfectDayPage extends ConsumerWidget {
     if (!context.mounted || !due()) return;
     if (ModalRoute.of(context)?.isCurrent == false) return;
     unawaited(store.write(_seen, today.key));
+    Feel.reward();
     await Navigator.of(context).push(
       PageRouteBuilder<void>(
         transitionDuration: motion(context, 300),
@@ -110,7 +111,11 @@ class PerfectDayPage extends ConsumerWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             for (var i = 0; i < 7; i++)
-                              TickCircle(done: i < filled),
+                              // One after the other, once the ring is up.
+                              TickCircle(
+                                done: i < filled,
+                                appearAfter: 500 + i * 90,
+                              ),
                           ],
                         ),
                       ),
@@ -200,11 +205,15 @@ class _RingPainter extends CustomPainter {
       }
       canvas.restore();
     }
+    final tick = Path()
+      ..moveTo(-35, 2)
+      ..lineTo(-10, 27)
+      ..lineTo(38, -25);
+    final line = tick.computeMetrics().first;
+    final drawn = Curves.easeOut.transform(((t - .4) / .4).clamp(0.0, 1.0));
+    if (drawn == 0) return;
     canvas.drawPath(
-      Path()
-        ..moveTo(-35, 2)
-        ..lineTo(-10, 27)
-        ..lineTo(38, -25),
+      line.extractPath(0, line.length * drawn),
       Paint()
         ..color = Palette.ink
         ..style = PaintingStyle.stroke
