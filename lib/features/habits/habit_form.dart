@@ -14,17 +14,21 @@ import 'habits_controller.dart';
 
 /// Makes a new habit, or edits [habit].
 class HabitForm extends ConsumerStatefulWidget {
-  const HabitForm({super.key, this.habit, this.friend});
+  const HabitForm({super.key, this.habit, this.friend, this.onCreate});
   final Habit? habit;
 
   /// Who a new habit is shared with to begin with.
   final Friend? friend;
+
+  /// Gets the name and icon of a new habit, instead of it being saved here.
+  final void Function(String name, String icon)? onCreate;
 
   /// Opens the form, or the Pro page when no more free habits are left.
   static Future<void> open(
     BuildContext context, {
     Habit? habit,
     Friend? friend,
+    void Function(String name, String icon)? onCreate,
   }) {
     final app = ProviderScope.containerOf(context, listen: false);
     if (habit == null && !app.read(canAddHabitProvider)) {
@@ -32,7 +36,8 @@ class HabitForm extends ConsumerStatefulWidget {
     }
     return Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => HabitForm(habit: habit, friend: friend),
+        builder: (_) =>
+            HabitForm(habit: habit, friend: friend, onCreate: onCreate),
       ),
     );
   }
@@ -56,6 +61,11 @@ class _HabitFormState extends ConsumerState<HabitForm> {
   void _save() {
     final name = _name.text.trim();
     if (name.isEmpty) return;
+    if (widget.onCreate case final create?) {
+      create(name, _icon);
+      Navigator.of(context).pop();
+      return;
+    }
     final habits = ref.read(habitsProvider.notifier);
     final friends = ref.read(friendsProvider.notifier);
     // Read again, as the friendship may have ended while this page was open.
@@ -223,7 +233,11 @@ class _HabitFormState extends ConsumerState<HabitForm> {
         ListenableBuilder(
           listenable: _name,
           builder: (context, _) => BigButton(
-            isNew ? 'Create habit' : 'Save',
+            widget.onCreate != null
+                ? 'Add habit'
+                : isNew
+                ? 'Create habit'
+                : 'Save',
             onTap: _name.text.trim().isEmpty ? null : _save,
           ),
         ),

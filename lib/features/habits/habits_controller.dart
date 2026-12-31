@@ -102,15 +102,25 @@ class HabitsController extends Notifier<HabitsState> {
     return done ? _store.write(key, true) : _store.remove(key);
   }
 
-  Future<void> add({required String name, required String icon}) async {
-    final habit = Habit(
-      id: 'h_${ref.read(nowProvider)().microsecondsSinceEpoch}',
-      name: name.trim(),
-      icon: icon,
-      created: ref.read(todayProvider),
-    );
-    state = HabitsState(habits: [...state.habits, habit], logs: state.logs);
-    await _journal.record([SyncJournal.habit(habit.id)]);
+  Future<void> add({required String name, required String icon}) =>
+      addAll([(name, icon)]);
+
+  /// Adds a habit for each name and icon.
+  Future<void> addAll(List<(String, String)> habits) async {
+    final id = ref.read(nowProvider)().microsecondsSinceEpoch;
+    final added = [
+      for (final (i, (name, icon)) in habits.indexed)
+        Habit(
+          id: 'h_${id + i}',
+          name: name.trim(),
+          icon: icon,
+          created: ref.read(todayProvider),
+        ),
+    ];
+    state = HabitsState(habits: [...state.habits, ...added], logs: state.logs);
+    await _journal.record([
+      for (final habit in added) SyncJournal.habit(habit.id),
+    ]);
     await _saveList();
   }
 

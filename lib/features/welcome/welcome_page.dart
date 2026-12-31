@@ -15,13 +15,14 @@ import '../settings/settings_controller.dart';
 import 'preview.dart';
 import 'sample.dart';
 
+/// The cover, before the [FirstSteps].
 class WelcomePage extends ConsumerWidget {
-  const WelcomePage({super.key});
+  const WelcomePage({super.key, required this.onStart});
+  final VoidCallback onStart;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = Palette.of(context);
-    void enter() => ref.read(settingsProvider.notifier).setWelcomed(true);
     return Scaffold(
       body: Center(
         child: ConstrainedBox(
@@ -68,7 +69,7 @@ class WelcomePage extends ConsumerWidget {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    BigButton('Get started', onTap: enter),
+                    BigButton('Get started', onTap: onStart),
                     if (ref.watch(accountServiceProvider) != null)
                       BigButton(
                         'I have an account',
@@ -89,7 +90,9 @@ class WelcomePage extends ConsumerWidget {
                             ref.read(marksProvider.notifier),
                             ref.read(todayProvider),
                           );
-                          enter();
+                          await ref
+                              .read(settingsProvider.notifier)
+                              .setWelcomed(true);
                         },
                       ),
                   ],

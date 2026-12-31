@@ -469,12 +469,6 @@ class _TickPainter extends CustomPainter {
 class _FirstHabit extends StatelessWidget {
   const _FirstHabit();
 
-  static const _ideas = [
-    ('Drink water', 'drop'),
-    ('Read 10 pages', 'book'),
-    ('Go for a walk', 'walk'),
-  ];
-
   @override
   Widget build(BuildContext context) => Panel(
     padding: const EdgeInsets.all(18),
@@ -483,7 +477,7 @@ class _FirstHabit extends StatelessWidget {
       children: [
         Text('Pick a first habit', style: display(20)),
         const SizedBox(height: 6),
-        for (final (name, icon) in _ideas)
+        for (final (name, icon) in habitIdeas.take(3))
           Consumer(
             builder: (context, ref, _) => Press(
               label: 'Add $name',

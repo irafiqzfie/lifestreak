@@ -14,6 +14,7 @@ Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` ma
 
 ## What works
 
+- **First steps:** a new person picks up to three habits, tries a tap that doesn't count, and can choose a reminder time. Nothing is saved until the last step. Signing in skips it.
 - **Today:** one tap marks a habit done, a second tap undoes it. Hold a habit to edit it.
 - **Heatmap:** last 90 days, week, month, quarter and year, in green or red to green. Pick a past day and use the pen to correct it.
 - **Streaks:** per habit and per day, with bronze, silver and gold at 7, 30 and 100 days.
@@ -84,6 +85,8 @@ The app asks the store on the phone whether Pro is active. There is no server th
 - `test/motion_test.dart`: how things move, and that they don't with reduced motion
 - `test/progress_test.dart`: the scoring and streak rules
 - `test/app_test.dart`: the app used from the outside
+- `lib/features/welcome/first_steps.dart`: what a new person sees
+- `test/first_steps_test.dart`: the same, from the outside
 - `lib/features/welcome/preview.dart`: what stands in for the store, reminders and friends in the browser preview
 - `test/friends_test.dart`: friends and shared habits on two phones, with a pretend cloud
 - `test/sync_test.dart`: syncing between devices, with a pretend cloud
