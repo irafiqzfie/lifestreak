@@ -77,11 +77,6 @@ class TodayPage extends ConsumerWidget {
               ],
             ),
           ),
-        if (habits.isNotEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Muted('Hold a habit to edit it', align: TextAlign.center),
-          ),
         // Below the list, so the habits never move under a finger.
         if (dailyMessage(progress) case final message?)
           Padding(
@@ -95,6 +90,12 @@ class TodayPage extends ConsumerWidget {
                 style: display(18),
               ),
             ),
+          )
+        // Makes way for the message, which would otherwise sit too low.
+        else if (habits.isNotEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 12),
+            child: Muted('Hold a habit to edit it', align: TextAlign.center),
           ),
         const RoundCard(),
         if (n > 0)
@@ -247,7 +248,7 @@ class _Summary extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            figure(week, 'this week'),
+            figure(week, 'last 7 days'),
             if (total > 0)
               Expanded(
                 flex: 3,

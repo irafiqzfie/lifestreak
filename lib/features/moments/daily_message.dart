@@ -5,7 +5,9 @@ import '../../core/progress.dart';
 String? dailyMessage(Progress progress) {
   final today = progress.today;
   if (progress.doneOn(today) == 0) return null;
-  if (progress.firstDay == today) return 'That’s a start. Well done.';
+  if (progress.activeDays(progress.firstDay!, today - 1) == 0) {
+    return 'That’s a start. Well done.';
+  }
   final lines = progress.doneOn(today - 1) > 0 ? _lines : _backLines;
   return lines[today.number % lines.length];
 }
