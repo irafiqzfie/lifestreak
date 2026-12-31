@@ -370,3 +370,56 @@ class SectionTitle extends StatelessWidget {
 
 /// "1 day", "2 days".
 String count(int n, String thing) => '$n $thing${n == 1 ? '' : 's'}';
+
+/// A button inside a card.
+class SmallButton extends StatelessWidget {
+  const SmallButton(
+    this.text, {
+    super.key,
+    required this.onTap,
+    this.quiet = false,
+    this.icon,
+  });
+  final String text;
+  final VoidCallback? onTap;
+  final bool quiet;
+  final Ico? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    final ink = quiet ? p.text : p.onButton;
+    return Press(
+      onTap: onTap,
+      child: AnimatedOpacity(
+        duration: motion(context, 200),
+        opacity: onTap == null ? .5 : 1,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 48),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: quiet ? p.inset : p.button,
+            borderRadius: BorderRadius.circular(26),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon case final icon?) ...[
+                LineIcon(icon, size: 20, color: ink),
+                const SizedBox(width: 8),
+              ],
+              Flexible(
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

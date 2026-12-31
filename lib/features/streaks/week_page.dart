@@ -26,7 +26,7 @@ class WeekPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final progress = ref.watch(progressProvider);
-    final habits = ref.watch(habitsProvider).habits;
+    final habits = ref.watch(allHabitsProvider).habits;
     final today = progress.today;
     final change = progress.weekScore - progress.lastWeekScore;
     return SubPage(

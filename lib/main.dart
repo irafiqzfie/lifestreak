@@ -6,9 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/day.dart';
 import 'core/store.dart';
 import 'core/theme.dart';
 import 'features/account/account_service.dart';
+import 'features/friends/friends_controller.dart';
+import 'features/friends/friends_remote.dart';
 import 'features/habits/habits_controller.dart';
 import 'features/home/home_shell.dart';
 import 'features/pro/pro_controller.dart';
@@ -49,6 +52,14 @@ Future<void> main() async {
         syncRemoteProvider.overrideWithValue(
           accounts == null ? null : FirebaseSyncRemote(accounts.database),
         ),
+        friendsRemoteProvider.overrideWithValue(
+          isPreview
+              ? PretendFriends(Day.from(DateTime.now()))
+              : accounts == null
+              ? null
+              : FirebaseFriendsRemote(accounts.database),
+        ),
+        if (isPreview) friendAccountProvider.overrideWith(pretendAccount),
       ],
       child: const LifestreakApp(),
     ),
@@ -65,6 +76,7 @@ class LifestreakApp extends ConsumerWidget {
     ref.listen(syncProvider, (_, _) {});
     ref.listen(reminderSchedulerProvider, (_, _) {});
     ref.listen(proProvider, (_, _) {});
+    ref.listen(friendsPublisherProvider, (_, _) {});
     // Someone who already has habits never needs the welcome screen.
     final ready =
         settings.welcomed ||

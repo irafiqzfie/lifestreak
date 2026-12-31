@@ -4,6 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../friends/avatar.dart';
+import '../friends/friend.dart';
+import '../friends/friends_controller.dart';
 import '../pro/pro_controller.dart';
 import '../pro/pro_page.dart';
 import 'habit.dart';
@@ -11,17 +14,27 @@ import 'habits_controller.dart';
 
 /// Makes a new habit, or edits [habit].
 class HabitForm extends ConsumerStatefulWidget {
-  const HabitForm({super.key, this.habit});
+  const HabitForm({super.key, this.habit, this.friend});
   final Habit? habit;
 
+  /// Who a new habit is shared with to begin with.
+  final Friend? friend;
+
   /// Opens the form, or the Pro page when no more free habits are left.
-  static Future<void> open(BuildContext context, {Habit? habit}) {
+  static Future<void> open(
+    BuildContext context, {
+    Habit? habit,
+    Friend? friend,
+  }) {
     final app = ProviderScope.containerOf(context, listen: false);
     if (habit == null && !app.read(canAddHabitProvider)) {
       return ProPage.open(context);
     }
-    return Navigator.of(context)
-        .push(MaterialPageRoute<void>(builder: (_) => HabitForm(habit: habit)));
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => HabitForm(habit: habit, friend: friend),
+      ),
+    );
   }
 
   @override
@@ -31,6 +44,7 @@ class HabitForm extends ConsumerStatefulWidget {
 class _HabitFormState extends ConsumerState<HabitForm> {
   late final _name = TextEditingController(text: widget.habit?.name);
   late String _icon = widget.habit?.icon ?? habitIcons.keys.first;
+  late String? _pair = widget.friend?.pair;
   bool _deleting = false;
 
   @override
@@ -43,18 +57,63 @@ class _HabitFormState extends ConsumerState<HabitForm> {
     final name = _name.text.trim();
     if (name.isEmpty) return;
     final habits = ref.read(habitsProvider.notifier);
+    final friends = ref.read(friendsProvider.notifier);
+    // Read again, as the friendship may have ended while this page was open.
+    final friend = ref
+        .read(friendsProvider)
+        .accepted
+        .where((friend) => friend.pair == _pair)
+        .firstOrNull;
     if (widget.habit case final habit?) {
-      habits.edit(habit.id, name: name, icon: _icon);
+      habit.partner == null
+          ? habits.edit(habit.id, name: name, icon: _icon)
+          : friends.edit(habit.id, name: name, icon: _icon);
+    } else if (friend != null) {
+      friends.share(friend, name: name, icon: _icon);
     } else {
       habits.add(name: name, icon: _icon);
     }
     Navigator.of(context).pop();
   }
 
+  Widget _who(String? pair, String name, List<Widget> faces) {
+    final p = Palette.of(context), on = _pair == pair;
+    return Press(
+      label: name,
+      selected: on,
+      onTap: () => setState(() => _pair = pair),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(8, 8, 18, 8),
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: BorderRadius.circular(32),
+          border: Border.all(width: 3, color: on ? p.text : p.surface),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ...faces,
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final isNew = widget.habit == null;
+    final friends = ref.watch(friendsProvider);
+    final mine = friends.profile?.name ?? 'You';
     return SubPage(
       title: isNew ? 'New habit' : 'Edit habit',
       children: [
@@ -118,6 +177,28 @@ class _HabitFormState extends ConsumerState<HabitForm> {
               ),
           ],
         ),
+        if (isNew && friends.active && friends.accepted.isNotEmpty) ...[
+          const SectionTitle('Who’s in?'),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              _who(null, 'Just me', [Avatar(mine, size: 40)]),
+              for (final friend in friends.accepted)
+                _who(friend.pair, 'Me and ${friends.nameOf(friend)}', [
+                  Avatar(mine, size: 40),
+                  Avatar(friends.nameOf(friend), id: friend.id, size: 40),
+                ]),
+            ],
+          ),
+          if (_pair != null)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(4, 10, 4, 0),
+              child: Muted(
+                'Either of you can tick it, and it counts for both.',
+              ),
+            ),
+        ],
         const SizedBox(height: 28),
         ListenableBuilder(
           listenable: _name,
@@ -130,7 +211,7 @@ class _HabitFormState extends ConsumerState<HabitForm> {
           const SizedBox(height: 8),
           if (!_deleting)
             BigButton(
-              'Delete habit',
+              habit.partner == null ? 'Delete habit' : 'Stop sharing',
               quiet: true,
               onTap: () => setState(() => _deleting = true),
             )
@@ -139,19 +220,30 @@ class _HabitFormState extends ConsumerState<HabitForm> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Delete ${habit.name}?', style: display(18)),
+                  Text(
+                    habit.partner == null
+                        ? 'Delete ${habit.name}?'
+                        : 'Stop sharing ${habit.name}?',
+                    style: display(18),
+                  ),
                   const SizedBox(height: 4),
-                  const Muted(
-                    'Its history goes too, so past scores will drop. '
-                    'This can’t be undone.',
+                  Muted(
+                    habit.partner == null
+                        ? 'Its history goes too, so past scores will drop. '
+                              'This can’t be undone.'
+                        : 'It leaves your list with its history, so past '
+                              'scores will drop. ${habit.partner} keeps it. '
+                              'This can’t be undone.',
                     size: 15,
                   ),
                   const SizedBox(height: 14),
                   BigButton(
-                    'Delete for good',
+                    habit.partner == null ? 'Delete for good' : 'Stop sharing',
                     color: Palette.danger,
                     onTap: () {
-                      ref.read(habitsProvider.notifier).delete(habit.id);
+                      habit.partner == null
+                          ? ref.read(habitsProvider.notifier).delete(habit.id)
+                          : ref.read(friendsProvider.notifier).leave(habit.id);
                       Navigator.of(context).pop();
                     },
                   ),

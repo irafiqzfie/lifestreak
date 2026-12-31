@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../account/account_service.dart';
 import '../account/sign_in_page.dart';
+import '../friends/friends_controller.dart';
 import '../habits/habit_form.dart';
 import '../habits/habits_controller.dart';
 import '../pro/pro_controller.dart';
@@ -33,6 +34,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
 
   Future<void> _erase() async {
     final settings = ref.read(settingsProvider.notifier);
+    await ref.read(friendsProvider.notifier).leaveAll();
     await ref.read(habitsProvider.notifier).deleteAll();
     await settings.setWelcomed(false);
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
@@ -43,7 +45,8 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     final p = Palette.of(context);
     final settings = ref.watch(settingsProvider);
     final change = ref.read(settingsProvider.notifier);
-    final habits = ref.watch(habitsProvider).habits;
+    final habits = ref.watch(allHabitsProvider).habits;
+    final shares = habits.any((habit) => habit.partner != null);
     final signedIn = ref.watch(accountProvider) != null;
 
     Widget colours(HeatColours value, String name, List<Color> ramp) {
@@ -107,9 +110,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                         children: [
                           Text('Lifestreak Pro', style: display(18)),
                           Muted(
-                            ref.watch(proProvider)
-                                ? 'Yearly plan, active'
-                                : 'Unlimited habits and more reminders',
+                            ref.watch(proProvider) ? 'Yearly plan, active' : 'Unlimited habits, more reminders and friends',
                           ),
                         ],
                       ),
@@ -225,6 +226,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                 Muted(
                   'All your habits and their history will be deleted'
                   '${signedIn ? ', on your other devices too' : ''}. '
+                  '${shares ? 'Friends keep the habits you shared. ' : ''}'
                   'This can’t be undone.',
                   size: 15,
                 ),
@@ -321,8 +323,15 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
 
   Future<void> _delete() async {
     // The account goes first, so a failure leaves everything as it was.
-    await ref.read(accountServiceProvider)!.deleteAccount(_password.text);
+    final service = ref.read(accountServiceProvider)!;
+    final friends = ref.read(friendsProvider.notifier);
+    // Ending friendships turns shared habits into my own. Those must not be
+    // saved to an account that is being deleted.
+    await ref
+        .read(syncProvider.notifier)
+        .hold(() => friends.hold(() => service.deleteAccount(_password.text)));
     await ref.read(habitsProvider.notifier).clear();
+    await ref.read(friendsProvider.notifier).clear();
     await ref.read(settingsProvider.notifier).setWelcomed(false);
     if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
   }
@@ -419,8 +428,8 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                     ] else ...[
                       const SizedBox(height: 12),
                       const Text(
-                        'Your account and all your habits will be '
-                        'deleted. This can’t be undone. Enter your password '
+                        'Your account, your friends and all your habits will '
+                        'be deleted. This can’t be undone. Enter your password '
                         'to go ahead.',
                       ),
                       AccountField(

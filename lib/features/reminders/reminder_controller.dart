@@ -62,7 +62,7 @@ final reminderTimesProvider = Provider<List<DateTime>>((ref) {
   final times = ref.watch(remindersProvider);
   final today = ref.watch(todayProvider);
   final (any, finished) = ref.watch(
-    habitsProvider.select(
+    allHabitsProvider.select(
       (state) => (
         state.habits.isNotEmpty,
         state.habits.every((habit) => state.isDone(habit.id, today)),
