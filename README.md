@@ -83,6 +83,10 @@ LIFESTREAK_ID = your.own.name
 DEVELOPMENT_TEAM = YOURTEAMID
 ```
 
+## A copy for your own iPhone
+
+`flutter build ios --release --dart-define=OWN_COPY=true` makes a copy that sells nothing and has no limits. Sign it with your own Apple Account and another name than `app.lifestreak.my`, set in `Own.xcconfig` as above, so that name stays free for the App Store. With a free account, it has to be installed again every 7 days. What it has saved stays, as long as it isn't deleted first.
+
 ## The icon
 
 `design/icon-light.svg` is the source, with dark and tinted versions for iPhone beside it. The images made from it are in `ios/Runner/Assets.xcassets`, `android/app/src/main/res` and `web`.

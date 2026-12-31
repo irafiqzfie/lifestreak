@@ -28,6 +28,10 @@ import 'features/sync/sync_remote.dart';
 import 'features/welcome/preview.dart';
 import 'features/welcome/first_steps.dart';
 
+/// A copy for the owner's own phone. It isn't from a store, so it sells
+/// nothing and has no limits.
+const _isOwnCopy = bool.fromEnvironment('OWN_COPY');
+
 Future<void> main() async {
   // The preview runs inside another page, which owns the address bar.
   if (isPreview) setUrlStrategy(null);
@@ -48,7 +52,11 @@ Future<void> main() async {
   final reminders = isPreview
       ? PretendReminders()
       : await PhoneReminderService.open();
-  final shop = isPreview ? PretendShop() : PhoneShop.open();
+  final shop = _isOwnCopy
+      ? null
+      : isPreview
+      ? PretendShop()
+      : PhoneShop.open();
   runApp(
     ProviderScope(
       overrides: [
