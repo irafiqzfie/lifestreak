@@ -28,6 +28,7 @@ Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` ma
 - **Shared habits:** offer a new habit, or one you already have, to a friend, who can join or say no. A habit you already had keeps its history, which the friend can see. Either one's tick counts for both. If both ticked, undoing asks first and undoes both. Whoever stops sharing leaves the other a copy with its history.
 - **Snooze:** one gentle reminder a day to a friend about an unfinished shared habit. It shows inside their app; there is no message on the lock screen, because that needs a server.
 - **Lifestreak Pro:** free for 3 habits and 1 reminder, without limits and with friends in the yearly plan. If Pro ends, nothing already there is taken away.
+- **Motion:** every kind of action moves in its own way, the same on every page. The list is at the top of `lib/core/motion.dart`. Nothing moves when the phone is set to reduce motion.
 - **Settings:** light, dark or system look, heatmap colours, first day of the week.
 - **Account (optional):** sign in with an email and password through Firebase, choose a new password by email, sign out, delete the account.
 - **Syncing (optional):** while signed in, habits, ticks, rounds and meaningful days are kept the same on every device. The app works offline and catches up later. If two devices change the same thing, the later change wins.
@@ -80,6 +81,7 @@ The app asks the store on the phone whether Pro is active. There is no server th
 
 - `lib/core`: dates, scores and streaks, storage, colours, icons, shared pieces of the interface
 - `lib/features`: one folder for each part of the app
+- `test/motion_test.dart`: how things move, and that they don't with reduced motion
 - `test/progress_test.dart`: the scoring and streak rules
 - `test/app_test.dart`: the app used from the outside
 - `lib/features/welcome/preview.dart`: what stands in for the store, reminders and friends in the browser preview

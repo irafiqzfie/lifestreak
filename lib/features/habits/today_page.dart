@@ -29,6 +29,10 @@ class TodayPage extends ConsumerWidget {
     final done = [for (final habit in habits) state.isDone(habit.id, today)];
     final n = done.where((d) => d).length;
     final left = habits.length - n;
+    final message = dailyMessage(progress);
+    final badge = n == 0
+        ? null
+        : streakBadges.where((b) => b.$2 == progress.dayStreak).firstOrNull;
 
     return MainPageList(
       children: [
@@ -57,54 +61,68 @@ class TodayPage extends ConsumerWidget {
         ),
         const SizedBox(height: 14),
         const MomentCard(),
-        if (habits.isEmpty)
-          const _FirstHabit()
-        else
-          Panel(
-            padding: const EdgeInsets.fromLTRB(18, 5, 14, 5),
-            child: Column(
-              children: [
-                for (final (i, habit) in habits.indexed)
-                  HabitTile(
-                    key: ValueKey(habit.id),
-                    habit: habit,
-                    day: today,
-                    done: done[i],
-                    streak: progress.habitStreak(habit.id),
-                    onChanged: () => PerfectDayPage.celebrate(context, ref),
-                    onEdit: () => HabitForm.open(context, habit: habit),
+        Swap(
+          id: habits.isEmpty,
+          child: habits.isEmpty
+              ? const _FirstHabit()
+              : Panel(
+                  padding: const EdgeInsets.fromLTRB(18, 5, 14, 5),
+                  child: LiveColumn(
+                    // The form closes first, so the change is seen.
+                    wait: 260,
+                    children: [
+                      for (final (i, habit) in habits.indexed)
+                        HabitTile(
+                          key: ValueKey(habit.id),
+                          habit: habit,
+                          day: today,
+                          done: done[i],
+                          streak: progress.habitStreak(habit.id),
+                          onChanged: () =>
+                              PerfectDayPage.celebrate(context, ref),
+                          onEdit: () => HabitForm.open(context, habit: habit),
+                        ),
+                    ],
                   ),
-              ],
-            ),
-          ),
+                ),
+        ),
         // Below the list, so the habits never move under a finger.
-        if (dailyMessage(progress) case final message?)
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: Semantics(
-              container: true,
-              liveRegion: true,
-              child: Text(
-                message,
-                textAlign: TextAlign.center,
-                style: display(18),
-              ),
-            ),
-          )
-        // Makes way for the message, which would otherwise sit too low.
-        else if (habits.isNotEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 12),
-            child: Muted('Hold a habit to edit it', align: TextAlign.center),
-          ),
+        Swap(
+          id: message ?? habits.isEmpty,
+          child: message != null
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      message,
+                      textAlign: TextAlign.center,
+                      style: display(18),
+                    ),
+                  ),
+                )
+              // Makes way for the message, which would otherwise sit too low.
+              : habits.isNotEmpty
+              ? const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Muted(
+                    'Hold a habit to edit it',
+                    align: TextAlign.center,
+                  ),
+                )
+              : const SizedBox.shrink(),
+        ),
         const RoundCard(),
-        if (n > 0)
-          if (streakBadges.where((b) => b.$2 == progress.dayStreak).firstOrNull
-              case (final name, final goal, final colour)?)
-            Padding(
+        Reveal(
+          child: switch (badge) {
+            (final name, final goal, final colour)? => Padding(
               padding: const EdgeInsets.only(top: 14),
               child: _NewBadge(name: name, goal: goal, colour: colour),
             ),
+            null => null,
+          },
+        ),
       ],
     );
   }
@@ -129,18 +147,28 @@ class _NewBadge extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
-            child: Text(
-              '$goal',
-              textScaler: TextScaler.noScaling,
-              style: display(
-                goal < 100 ? 20 : 17,
-                height: 1,
-                color: Palette.ink,
+          Marked(
+            on: true,
+            appearAfter: Pace.move,
+            builder: (context, fill, _) => Transform.scale(
+              scale: fill,
+              child: Container(
+                width: 52,
+                height: 52,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: colour,
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '$goal',
+                  textScaler: TextScaler.noScaling,
+                  style: display(
+                    goal < 100 ? 20 : 17,
+                    height: 1,
+                    color: Palette.ink,
+                  ),
+                ),
               ),
             ),
           ),
@@ -181,7 +209,7 @@ class _Summary extends StatelessWidget {
       child: MergeSemantics(
         child: Column(
           children: [
-            Text('$n', style: display(22, height: 1)),
+            Rolling.number(n, style: display(22, height: 1)),
             const SizedBox(height: 2),
             Muted(name, align: TextAlign.center),
           ],
@@ -216,7 +244,10 @@ class _Summary extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.baseline,
                             textBaseline: TextBaseline.alphabetic,
                             children: [
-                              Text('$done', style: display(88, height: .95)),
+                              Rolling.number(
+                                done,
+                                style: display(88, height: .95),
+                              ),
                               if (total > 0)
                                 Text(
                                   '/$total',
@@ -228,7 +259,7 @@ class _Summary extends StatelessWidget {
                                 ),
                             ],
                           ),
-                          Text(
+                          Rolling(
                             message,
                             style: const TextStyle(
                               fontSize: 17,
@@ -333,7 +364,15 @@ class HabitRow extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    if (note case final note?) Muted(note),
+                    if (note case final note?)
+                      Rolling(
+                        note,
+                        align: Alignment.centerLeft,
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Palette.of(context).muted,
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -347,32 +386,84 @@ class HabitRow extends StatelessWidget {
   }
 }
 
+/// Fills from the middle, draws its tick, and sends out one ring.
 class TickCircle extends StatelessWidget {
-  const TickCircle({super.key, required this.done, this.size = 38});
+  const TickCircle({
+    super.key,
+    required this.done,
+    this.size = 38,
+    this.appearAfter,
+  });
   final bool done;
   final double size;
 
+  /// See [Marked.appearAfter].
+  final int? appearAfter;
+
   @override
-  Widget build(BuildContext context) => AnimatedContainer(
-    duration: motion(context, 250),
-    width: size,
-    height: size,
-    alignment: Alignment.center,
-    decoration: BoxDecoration(
-      shape: BoxShape.circle,
-      color: done ? Palette.green : Palette.green.withValues(alpha: 0),
-      border: Border.all(
-        color: done ? Palette.green : Palette.of(context).ring,
-        width: 2,
+  Widget build(BuildContext context) {
+    final ring = Palette.of(context).ring;
+    return Marked(
+      on: done,
+      appearAfter: appearAfter,
+      builder: (context, fill, burst) => CustomPaint(
+        size: Size.square(size),
+        painter: _TickPainter(fill, burst, ring),
       ),
-    ),
-    child: AnimatedScale(
-      scale: done ? 1 : 0,
-      duration: motion(context, done ? 420 : 120),
-      curve: done ? Curves.easeOutBack : Curves.easeIn,
-      child: const LineIcon(Ico.check, color: Palette.ink, weight: 3),
-    ),
-  );
+    );
+  }
+}
+
+class _TickPainter extends CustomPainter {
+  const _TickPainter(this.fill, this.burst, this.ring);
+  final double fill, burst;
+  final Color ring;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final centre = size.center(Offset.zero), radius = size.width / 2;
+    if (burst > 0) {
+      canvas.drawCircle(
+        centre,
+        radius * (1 + .45 * Curves.easeOut.transform(burst)),
+        Paint()
+          ..color = Palette.green.withValues(alpha: .55 * (1 - burst))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3 * (1 - burst),
+      );
+    }
+    if (fill < 1) {
+      canvas.drawCircle(
+        centre,
+        radius - 1,
+        Paint()
+          ..color = ring
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+    if (fill <= 0) return;
+    canvas.drawCircle(centre, radius * fill, Paint()..color = Palette.green);
+    // The tick is drawn like a pen would, once there's green behind it.
+    final drawn = ((fill - .5) * 2).clamp(0.0, 1.0);
+    const icon = 22.0;
+    canvas
+      ..translate(centre.dx, centre.dy)
+      ..scale(fill)
+      ..translate(-icon / 2, -icon / 2);
+    Ico.check.paint(
+      canvas,
+      Offset.zero,
+      icon,
+      Palette.ink,
+      weight: 3,
+      drawn: drawn,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_TickPainter old) =>
+      old.fill != fill || old.burst != burst || old.ring != ring;
 }
 
 class _FirstHabit extends StatelessWidget {

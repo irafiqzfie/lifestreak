@@ -33,6 +33,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   bool _erasing = false;
 
   Future<void> _erase() async {
+    Feel.remove();
     final settings = ref.read(settingsProvider.notifier);
     await ref.read(friendsProvider.notifier).leaveAll();
     await ref.read(habitsProvider.notifier).deleteAll();
@@ -55,15 +56,15 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         child: Press(
           label: name,
           selected: on,
-          onTap: () => change.setColours(value),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 96),
+          onTap: () {
+            if (!on) Feel.choose();
+            change.setColours(value);
+          },
+          child: ChoiceEdge(
+            on: on,
+            radius: 26,
+            minHeight: 96,
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(width: 3, color: on ? p.text : p.surface),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -209,38 +210,40 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           align: TextAlign.center,
         ),
         const SizedBox(height: 4),
-        if (!_erasing)
-          BigButton(
+        AskFirst(
+          asking: _erasing,
+          button: BigButton(
             'Erase everything',
             quiet: true,
             onTap: () => setState(() => _erasing = true),
-          )
-        else ...[
-          const SizedBox(height: 10),
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Erase everything?', style: display(18)),
-                const SizedBox(height: 4),
-                Muted(
-                  'All your habits and their history will be deleted'
-                  '${signedIn ? ', on your other devices too' : ''}. '
-                  '${shares ? 'Friends keep the habits you shared. ' : ''}'
-                  'This can’t be undone.',
-                  size: 15,
-                ),
-                const SizedBox(height: 14),
-                BigButton('Erase', color: Palette.danger, onTap: _erase),
-                BigButton(
-                  'Keep my habits',
-                  quiet: true,
-                  onTap: () => setState(() => _erasing = false),
-                ),
-              ],
+          ),
+          question: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Erase everything?', style: display(18)),
+                  const SizedBox(height: 4),
+                  Muted(
+                    'All your habits and their history will be deleted'
+                    '${signedIn ? ', on your other devices too' : ''}. '
+                    '${shares ? 'Friends keep the habits you shared. ' : ''}'
+                    'This can’t be undone.',
+                    size: 15,
+                  ),
+                  const SizedBox(height: 14),
+                  BigButton('Erase', color: Palette.danger, onTap: _erase),
+                  BigButton(
+                    'Keep my habits',
+                    quiet: true,
+                    onTap: () => setState(() => _erasing = false),
+                  ),
+                ],
+              ),
             ),
           ),
-        ],
+        ),
       ],
     );
   }
@@ -288,6 +291,7 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
   final _password = TextEditingController();
   bool _asking = false, _busy = false;
   String? _problem;
+  int _problems = 0;
 
   @override
   void dispose() {
@@ -316,6 +320,7 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
             _ => problem,
           },
         );
+        if (_problem != null) setState(() => _problems++);
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -408,70 +413,78 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                         'device, with any changes not yet synced.',
                       ),
                     ],
-                    if (_problem case final problem?)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(problem),
-                        ),
+                    Notice(
+                      _problem,
+                      problems: _problems,
+                      padding: const EdgeInsets.only(top: 8),
+                      align: TextAlign.start,
+                    ),
+                    AskFirst(
+                      asking: _asking,
+                      button: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          BigButton(
+                            'Sign out',
+                            quiet: true,
+                            onTap: _busy
+                                ? null
+                                : () => _run(
+                                    service.signOut,
+                                    'You couldn’t be signed out. Please try again.',
+                                  ),
+                          ),
+                          BigButton(
+                            'Delete account',
+                            quiet: true,
+                            onTap: _busy
+                                ? null
+                                : () => setState(() => _asking = true),
+                          ),
+                        ],
                       ),
-                    if (!_asking) ...[
-                      BigButton(
-                        'Sign out',
-                        quiet: true,
-                        onTap: _busy
-                            ? null
-                            : () => _run(
-                                service.signOut,
-                                'You couldn’t be signed out. Please try again.',
-                              ),
+                      question: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 12),
+                          Text(
+                            'Your account, your friends and all your habits will '
+                            'be deleted. This can’t be undone. '
+                            '${service.usesApple ? 'Apple will ask you to confirm it’s you.' : 'Enter your password to go ahead.'}',
+                          ),
+                          if (!service.usesApple)
+                            AccountField(
+                              label: 'Password',
+                              controller: _password,
+                              secret: true,
+                            ),
+                          const SizedBox(height: 16),
+                          BigButton(
+                            _busy ? 'Deleting' : 'Delete account for good',
+                            color: Palette.danger,
+                            onTap: _busy
+                                ? null
+                                : () => _run(
+                                    _delete,
+                                    'Your account couldn’t be deleted completely. '
+                                    'The habits on this device are still here. '
+                                    'Please try again.',
+                                  ),
+                          ),
+                          BigButton(
+                            'Keep my account',
+                            quiet: true,
+                            onTap: _busy
+                                ? null
+                                : () => setState(() {
+                                    _asking = false;
+                                    _problem = null;
+                                    _password.clear();
+                                  }),
+                          ),
+                        ],
                       ),
-                      BigButton(
-                        'Delete account',
-                        quiet: true,
-                        onTap: _busy
-                            ? null
-                            : () => setState(() => _asking = true),
-                      ),
-                    ] else ...[
-                      const SizedBox(height: 12),
-                      Text(
-                        'Your account, your friends and all your habits will '
-                        'be deleted. This can’t be undone. '
-                        '${service.usesApple ? 'Apple will ask you to confirm it’s you.' : 'Enter your password to go ahead.'}',
-                      ),
-                      if (!service.usesApple)
-                        AccountField(
-                          label: 'Password',
-                          controller: _password,
-                          secret: true,
-                        ),
-                      const SizedBox(height: 16),
-                      BigButton(
-                        _busy ? 'Deleting' : 'Delete account for good',
-                        color: Palette.danger,
-                        onTap: _busy
-                            ? null
-                            : () => _run(
-                                _delete,
-                                'Your account couldn’t be deleted completely. '
-                                'The habits on this device are still here. '
-                                'Please try again.',
-                              ),
-                      ),
-                      BigButton(
-                        'Keep my account',
-                        quiet: true,
-                        onTap: _busy
-                            ? null
-                            : () => setState(() {
-                                _asking = false;
-                                _problem = null;
-                                _password.clear();
-                              }),
-                      ),
-                    ],
+                    ),
                   ],
           ),
         ),

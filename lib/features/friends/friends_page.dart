@@ -147,27 +147,36 @@ class _FriendsPageState extends ConsumerState<FriendsPage> with Attempts {
               align: TextAlign.center,
             ),
           ),
-        for (final friend in friends.asking)
-          _Question(
-            avatar: Avatar(friend.name, id: friend.id),
-            title: '${friend.name} wants to be friends',
-            text:
-                'You’d see each other’s daily totals and streaks, never the '
-                'names of your habits.',
-            yes: 'Accept',
-            onYes: busy ? null : () => _needsPro(() => notify.accept(friend)),
-            onNo: busy ? null : () => _do(() => notify.remove(friend)),
-          ),
-        for (final habit in friends.offered)
-          if (friends.friendOf(habit) case final friend?)
-            _Question(
-              avatar: Avatar(friends.nameOf(friend), id: friend.id),
-              title: '${friends.nameOf(friend)} wants to share ${habit.name}',
-              text: 'It joins your list, and counts for you both.',
-              yes: 'Join',
-              onYes: () => _needsPro(() => notify.join(habit.id)),
-              onNo: () => notify.leave(habit.id),
-            ),
+        LiveColumn(
+          children: [
+            for (final friend in friends.asking)
+              _Question(
+                key: ValueKey(friend.pair),
+                avatar: Avatar(friend.name, id: friend.id),
+                title: '${friend.name} wants to be friends',
+                text:
+                    'You’d see each other’s daily totals and streaks, never the '
+                    'names of your habits.',
+                yes: 'Accept',
+                onYes: busy
+                    ? null
+                    : () => _needsPro(() => notify.accept(friend)),
+                onNo: busy ? null : () => _do(() => notify.remove(friend)),
+              ),
+            for (final habit in friends.offered)
+              if (friends.friendOf(habit) case final friend?)
+                _Question(
+                  key: ValueKey(habit.id),
+                  avatar: Avatar(friends.nameOf(friend), id: friend.id),
+                  title:
+                      '${friends.nameOf(friend)} wants to share ${habit.name}',
+                  text: 'It joins your list, and counts for you both.',
+                  yes: 'Join',
+                  onYes: () => _needsPro(() => notify.join(habit.id)),
+                  onNo: () => notify.leave(habit.id),
+                ),
+          ],
+        ),
         noteLine(),
         if (accepted.isEmpty)
           _Start(
@@ -195,26 +204,33 @@ class _FriendsPageState extends ConsumerState<FriendsPage> with Attempts {
               onTap: () => ComparePage.open(context, friend.id),
             ),
         ],
-        for (final friend in friends.friends)
-          if (!friend.accepted && friend.askedByMe)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 10, 0, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Muted(
-                      'Waiting for ${friend.name} to say yes',
-                      size: 15,
-                    ),
+        LiveColumn(
+          children: [
+            for (final friend in friends.friends)
+              if (!friend.accepted && friend.askedByMe)
+                Padding(
+                  key: ValueKey(friend.pair),
+                  padding: const EdgeInsets.fromLTRB(4, 10, 0, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Muted(
+                          'Waiting for ${friend.name} to say yes',
+                          size: 15,
+                        ),
+                      ),
+                      SmallButton(
+                        'Cancel',
+                        quiet: true,
+                        onTap: busy
+                            ? null
+                            : () => _do(() => notify.remove(friend)),
+                      ),
+                    ],
                   ),
-                  SmallButton(
-                    'Cancel',
-                    quiet: true,
-                    onTap: busy ? null : () => _do(() => notify.remove(friend)),
-                  ),
-                ],
-              ),
-            ),
+                ),
+          ],
+        ),
         for (final friend in accepted)
           if (friends.mine.any((habit) => habit.pair == friend.pair))
             Padding(
@@ -282,6 +298,7 @@ class _Start extends StatelessWidget {
 /// A friend's question, with a yes and a no.
 class _Question extends StatelessWidget {
   const _Question({
+    super.key,
     required this.avatar,
     required this.title,
     required this.text,
@@ -357,32 +374,33 @@ class _Lane extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, box) => Align(
               alignment: Alignment.centerLeft,
-              child: AnimatedContainer(
-                duration: motion(context, 350),
-                curve: Curves.easeOutCubic,
-                // Wide enough for the name, whatever the score.
-                width: (box.maxWidth * (.46 + .54 * share)),
-                height: 56,
-                padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
-                decoration: BoxDecoration(
-                  color: live ? Palette.green : Palette.of(context).surface,
-                  borderRadius: BorderRadius.circular(28),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: live ? Palette.ink : null,
+              child: Grow(
+                to: share,
+                builder: (context, share) => Container(
+                  // Wide enough for the name, whatever the score.
+                  width: (box.maxWidth * (.46 + .54 * share)),
+                  height: 56,
+                  padding: const EdgeInsets.fromLTRB(18, 4, 4, 4),
+                  decoration: BoxDecoration(
+                    color: live ? Palette.green : Palette.of(context).surface,
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: live ? Palette.ink : null,
+                          ),
                         ),
                       ),
-                    ),
-                    avatar,
-                  ],
+                      avatar,
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -393,7 +411,7 @@ class _Lane extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerRight,
-            child: Text('$score', style: display(24)),
+            child: Rolling.number(score, style: display(24)),
           ),
         ),
       ],

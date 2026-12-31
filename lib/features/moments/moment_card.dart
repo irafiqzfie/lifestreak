@@ -17,10 +17,15 @@ class MomentCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final card = _card(context, ref);
+    return Reveal(child: card);
+  }
+
+  Widget? _card(BuildContext context, WidgetRef ref) {
     final progress = ref.watch(progressProvider);
     final marks = ref.watch(marksProvider);
     final week = lastWeekStart(ref);
-    if (progress.firstDay == null) return const SizedBox.shrink();
+    if (progress.firstDay == null) return null;
     final today = progress.today;
 
     if (progress.endedStreak case (:final from, :final to)
@@ -52,7 +57,7 @@ class MomentCard extends ConsumerWidget {
         onTap: () => ReviewPage.open(context, ref),
       );
     }
-    return const SizedBox.shrink();
+    return null;
   }
 }
 

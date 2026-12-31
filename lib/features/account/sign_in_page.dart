@@ -27,6 +27,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
   final _email = TextEditingController(), _password = TextEditingController();
   bool _creating = false, _busy = false;
   String? _emailProblem, _passwordProblem, _note;
+  int _wrongFields = 0, _wrongNotes = 0;
 
   @override
   void dispose() {
@@ -56,9 +57,11 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       _busy = true;
       _emailProblem = _passwordProblem = _note = null;
     });
+    var failed = false;
     try {
       await action();
     } on AccountProblem catch (problem) {
+      failed = true;
       switch (problem) {
         case AccountProblem.wrongDetails:
           _passwordProblem = 'That email and password don’t match.';
@@ -76,7 +79,16 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           _note = 'That didn’t work. Please try again later.';
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          if (_emailProblem != null || _passwordProblem != null) {
+            _wrongFields++;
+          } else if (failed && _note != null) {
+            _wrongNotes++;
+          }
+        });
+      }
     }
   }
 
@@ -114,8 +126,9 @@ class _SignInPageState extends ConsumerState<SignInPage> {
       title: _creating ? 'Create account' : 'Sign in',
       children: [
         const SizedBox(height: 16),
-        Text(
+        Rolling(
           _creating ? 'Take your habits anywhere' : 'Welcome back',
+          align: Alignment.centerLeft,
           style: display(28),
         ),
         const SizedBox(height: 8),
@@ -129,31 +142,35 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           const Muted('Or use your email', align: TextAlign.center),
           const SizedBox(height: 4),
         ],
-        AutofillGroup(
-          child: Column(
-            children: [
-              AccountField(
-                label: 'Email',
-                controller: _email,
-                problem: _emailProblem,
-              ),
-              const SizedBox(height: 12),
-              AccountField(
-                label: 'Password',
-                controller: _password,
-                problem: _passwordProblem,
-                secret: true,
-                isNew: _creating,
-                onSubmit: _submit,
-              ),
-            ],
+        Shake(
+          count: _wrongFields,
+          child: AutofillGroup(
+            child: Column(
+              children: [
+                AccountField(
+                  label: 'Email',
+                  controller: _email,
+                  problem: _emailProblem,
+                ),
+                const SizedBox(height: 12),
+                AccountField(
+                  label: 'Password',
+                  controller: _password,
+                  problem: _passwordProblem,
+                  secret: true,
+                  isNew: _creating,
+                  onSubmit: _submit,
+                ),
+              ],
+            ),
           ),
         ),
-        if (_note case final note?)
-          Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: Semantics(liveRegion: true, child: Text(note)),
-          ),
+        Notice(
+          _note,
+          problems: _wrongNotes,
+          padding: const EdgeInsets.only(top: 16),
+          align: TextAlign.start,
+        ),
         const SizedBox(height: 24),
         BigButton(
           _busy
@@ -168,12 +185,15 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           quiet: true,
           onTap: _busy ? null : _switch,
         ),
-        if (!_creating)
-          BigButton(
-            'Forgot your password?',
-            quiet: true,
-            onTap: _busy ? null : _reset,
-          ),
+        Reveal(
+          child: _creating
+              ? null
+              : BigButton(
+                  'Forgot your password?',
+                  quiet: true,
+                  onTap: _busy ? null : _reset,
+                ),
+        ),
       ],
     );
   }

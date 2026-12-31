@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/day.dart';
+import '../../core/motion.dart';
 import '../../core/icons.dart';
 import '../../core/progress.dart';
 import '../../core/theme.dart';
@@ -42,34 +43,54 @@ class HeatBlocks extends StatelessWidget {
       HeatRange.year => (3, 3.0, 3.5),
     };
     const between = 14.0;
-    return LayoutBuilder(
-      builder: (context, box) => Wrap(
-        spacing: between,
-        runSpacing: between,
-        children: [
-          for (final block in blocksFor(range, today, sunday: sunday))
-            SizedBox(
-              width: ((box.maxWidth - between * (across - 1)) / across)
-                  .floorToDouble(),
-              child: HeatGrid(
-                block: block,
-                today: today,
-                counts: counts,
-                describe: describe,
-                ramp: ramp,
-                selected: selected,
-                marked: marked,
-                onPick: onPick,
-                gap: gap,
-                radius: radius,
-                showNumbers:
-                    range == HeatRange.week || range == HeatRange.month,
-              ),
-            ),
-        ],
+    // Another view takes the place of this one; other colours blend in.
+    return Swap(
+      id: range,
+      child: TweenAnimationBuilder(
+        tween: _RampTween(end: ramp),
+        duration: motion(context, Pace.move),
+        builder: (context, ramp, _) => LayoutBuilder(
+          builder: (context, box) => Wrap(
+            spacing: between,
+            runSpacing: between,
+            children: [
+              for (final block in blocksFor(range, today, sunday: sunday))
+                SizedBox(
+                  width: ((box.maxWidth - between * (across - 1)) / across)
+                      .floorToDouble(),
+                  child: HeatGrid(
+                    block: block,
+                    today: today,
+                    counts: counts,
+                    describe: describe,
+                    ramp: ramp,
+                    selected: selected,
+                    marked: marked,
+                    onPick: onPick,
+                    gap: gap,
+                    radius: radius,
+                    showNumbers:
+                        range == HeatRange.week || range == HeatRange.month,
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
+}
+
+class _RampTween extends Tween<List<Color>> {
+  _RampTween({super.end});
+
+  @override
+  List<Color> lerp(double t) => t == 1
+      ? end!
+      : [
+          for (final (i, colour) in begin!.indexed)
+            Color.lerp(colour, end![i], t)!,
+        ];
 }
 
 /// Draws one block of days in a single pass, so a whole year stays quick.
@@ -111,19 +132,58 @@ class HeatGrid extends StatelessWidget {
       final height = _labelHeight + pitch * block.rows - gap;
       void pick(Offset at) {
         final day = _dayAt(at, pitch);
-        if (day != null && day <= today) onPick(day);
+        if (day == null || day > today) return;
+        if (day != selected) Feel.choose();
+        onPick(day);
       }
 
       return GestureDetector(
         onTapUp: (details) => pick(details.localPosition),
         onLongPressStart: (details) => pick(details.localPosition),
-        child: CustomPaint(
-          size: Size(box.maxWidth, height),
-          painter: _GridPainter(this, cell),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Grow(
+              builder: (context, grown) => CustomPaint(
+                size: Size(box.maxWidth, height),
+                painter: _GridPainter(this, cell, grown),
+              ),
+            ),
+            if (_selectedRect(cell) case final rect?)
+              // Slides to the day that was picked.
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: TweenAnimationBuilder<Rect?>(
+                    tween: RectTween(begin: rect.inflate(cell / 2), end: rect),
+                    duration: motion(context, Pace.move),
+                    curve: Pace.glide,
+                    builder: (context, rect, _) => CustomPaint(
+                      painter: _EdgePainter(rect!, radius, small: cell < 12),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       );
     },
   );
+
+  Rect _rect(int i, double cell) {
+    final column = block.byColumn ? i ~/ 7 : i % 7;
+    final row = block.byColumn ? i % 7 : i ~/ 7;
+    return Rect.fromLTWH(
+      column * (cell + gap),
+      _labelHeight + row * (cell + gap),
+      cell,
+      cell,
+    );
+  }
+
+  Rect? _selectedRect(double cell) {
+    final i = block.cells.indexOf(selected);
+    return i < 0 ? null : _rect(i, cell);
+  }
 
   Day? _dayAt(Offset at, double pitch) {
     final column = at.dx ~/ pitch;
@@ -144,21 +204,14 @@ String describeDay(Progress progress, Day day) {
 }
 
 class _GridPainter extends CustomPainter {
-  const _GridPainter(this.grid, this.cell);
+  const _GridPainter(this.grid, this.cell, this.grown);
   final HeatGrid grid;
   final double cell;
 
-  Rect _rect(int i) {
-    final byColumn = grid.block.byColumn;
-    final column = byColumn ? i ~/ 7 : i % 7;
-    final row = byColumn ? i % 7 : i ~/ 7;
-    return Rect.fromLTWH(
-      column * (cell + grid.gap),
-      HeatGrid._labelHeight + row * (cell + grid.gap),
-      cell,
-      cell,
-    );
-  }
+  /// From 0 to 1 while the squares come up, one column after another.
+  final double grown;
+
+  Rect _rect(int i) => grid._rect(i, cell);
 
   void _text(
     Canvas canvas,
@@ -203,10 +256,17 @@ class _GridPainter extends CustomPainter {
     }
     final counted = grid.counts;
     final paint = Paint();
-    Rect? marked;
     for (final (i, day) in grid.block.cells.indexed) {
       if (day == null) continue;
-      final rect = _rect(i);
+      final full = _rect(i);
+      final start = full.left / size.width * .5;
+      final up = ((grown - start) * 2).clamp(0.0, 1.0);
+      if (up == 0) continue;
+      final rect = Rect.fromCenter(
+        center: full.center,
+        width: full.width * up,
+        height: full.height * up,
+      );
       final total = counted.totalOn(day), done = counted.doneOn(day);
       final counts = day <= grid.today && total > 0;
       final shade = shadeFor(done, total);
@@ -218,6 +278,8 @@ class _GridPainter extends CustomPainter {
       final ink = counts && grid.ramp[shade].computeLuminance() < .2
           ? Colors.white
           : Palette.ink;
+      // What's written on a square waits until it's all there.
+      if (up < 1) continue;
       if (grid.marked.contains(day)) _star(canvas, rect, ink);
       if (counts && grid.showNumbers) {
         _text(
@@ -233,20 +295,6 @@ class _GridPainter extends CustomPainter {
           centred: true,
         );
       }
-      if (day == grid.selected) marked = rect;
-    }
-    if (marked != null) {
-      final small = cell < 12;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          marked.inflate(small ? 1.5 : 3),
-          Radius.circular(grid.radius + (small ? 1.5 : 3)),
-        ),
-        Paint()
-          ..color = Palette.ink
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = small ? 1.5 : 2.5,
-      );
     }
   }
 
@@ -292,10 +340,38 @@ class _GridPainter extends CustomPainter {
   @override
   bool shouldRepaint(_GridPainter old) =>
       old.cell != cell ||
+      old.grown != grown ||
       old.grid.block != grid.block ||
       old.grid.counts != grid.counts ||
       old.grid.today != grid.today ||
       !setEquals(old.grid.marked, grid.marked) ||
       old.grid.ramp != grid.ramp ||
       old.grid.selected != grid.selected;
+}
+
+/// The outline around the chosen day.
+class _EdgePainter extends CustomPainter {
+  const _EdgePainter(this.rect, this.radius, {required this.small});
+  final Rect rect;
+  final double radius;
+  final bool small;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final room = small ? 1.5 : 3.0;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        rect.inflate(room),
+        Radius.circular(radius + room),
+      ),
+      Paint()
+        ..color = Palette.ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = small ? 1.5 : 2.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_EdgePainter old) =>
+      old.rect != rect || old.radius != radius || old.small != small;
 }

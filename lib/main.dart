@@ -7,6 +7,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'core/day.dart';
+import 'core/motion.dart';
 import 'core/store.dart';
 import 'core/theme.dart';
 import 'features/account/account_service.dart';
@@ -100,7 +101,15 @@ class LifestreakApp extends ConsumerWidget {
             : SystemUiOverlayStyle.dark,
         child: child!,
       ),
-      home: ready ? const HomeShell() : const WelcomePage(),
+      home: Builder(
+        builder: (context) => ColoredBox(
+          color: Palette.of(context).ground,
+          child: AnimatedSwitcher(
+            duration: motion(context, Pace.move),
+            child: ready ? const HomeShell() : const WelcomePage(),
+          ),
+        ),
+      ),
     );
   }
 }

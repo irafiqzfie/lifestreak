@@ -49,7 +49,11 @@ class _AddFriendPageState extends ConsumerState<AddFriendPage> with Attempts {
       return 'A friend code has 8 letters and numbers.';
     }
     final result = await ref.read(friendsProvider.notifier).ask(_code.text);
-    if (result case Asked.sent || Asked.nowFriends) _code.clear();
+    if (result case Asked.sent || Asked.nowFriends) {
+      good = true;
+      Feel.reward();
+      _code.clear();
+    }
     return switch (result) {
       Asked.sent => 'Sent. You’ll be friends as soon as they say yes.',
       Asked.nowFriends => 'They had asked you too, so you’re friends now.',
@@ -88,8 +92,10 @@ class _AddFriendPageState extends ConsumerState<AddFriendPage> with Attempts {
               const SizedBox(height: 14),
               SmallButton(
                 _copied ? 'Copied' : 'Copy code',
+                sent: _copied,
                 quiet: true,
                 onTap: () async {
+                  Feel.mark();
                   await Clipboard.setData(ClipboardData(text: code));
                   if (mounted) setState(() => _copied = true);
                 },
@@ -128,17 +134,21 @@ class _AddFriendPageState extends ConsumerState<AddFriendPage> with Attempts {
           align: TextAlign.center,
         ),
         const SizedBox(height: 10),
-        if (_naming)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: NameForm(onDone: () => setState(() => _naming = false)),
-          )
-        else
-          BigButton(
-            'Friends see you as ${profile.name}. Change',
-            quiet: true,
-            onTap: () => setState(() => _naming = true),
-          ),
+        Swap(
+          id: _naming,
+          child: _naming
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: NameForm(
+                    onDone: () => setState(() => _naming = false),
+                  ),
+                )
+              : BigButton(
+                  'Friends see you as ${profile.name}. Change',
+                  quiet: true,
+                  onTap: () => setState(() => _naming = true),
+                ),
+        ),
       ],
     );
   }

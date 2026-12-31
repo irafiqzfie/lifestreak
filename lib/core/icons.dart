@@ -62,20 +62,32 @@ enum Ico {
     return proxy.path;
   });
 
-  /// Draws the icon with its top-left corner at [at].
+  /// The first part of the line, for drawing it bit by bit.
+  Path _part(double drawn) {
+    final part = Path();
+    for (final line in path.computeMetrics()) {
+      part.addPath(line.extractPath(0, line.length * drawn), Offset.zero);
+    }
+    return part;
+  }
+
+  /// Draws the icon with its top-left corner at [at], or only as much of its
+  /// line as [drawn].
   void paint(
     Canvas canvas,
     Offset at,
     double size,
     Color color, {
     double weight = 1.9,
+    double drawn = 1,
   }) {
+    if (drawn <= 0) return;
     canvas
       ..save()
       ..translate(at.dx, at.dy)
       ..scale(size / 24)
       ..drawPath(
-        path,
+        drawn >= 1 ? path : _part(drawn),
         Paint()
           ..color = color
           ..style = PaintingStyle.stroke

@@ -47,6 +47,7 @@ class _HeatmapPageState extends ConsumerState<HeatmapPage>
         PageHead(
           over: '${_range.title}, ${count(perfect, 'perfect day')}',
           title: count(progress.score(start, today), 'point'),
+          value: progress.score(start, today),
           trailing: const SettingsButton(),
         ),
         const SizedBox(height: 14),
@@ -131,7 +132,8 @@ class _HeatCard extends ConsumerWidget {
                       const _Small('None'),
                       const SizedBox(width: 8),
                       for (final shade in ramp)
-                        Container(
+                        AnimatedContainer(
+                          duration: motion(context, Pace.move),
                           width: 14,
                           height: 14,
                           margin: const EdgeInsets.only(right: 4),
@@ -147,15 +149,18 @@ class _HeatCard extends ConsumerWidget {
                 ),
               ),
               Press(
-                onTap: () => ref
-                    .read(settingsProvider.notifier)
-                    .setColours(
-                      green ? HeatColours.redToGreen : HeatColours.green,
-                    ),
+                onTap: () {
+                  Feel.choose();
+                  ref
+                      .read(settingsProvider.notifier)
+                      .setColours(
+                        green ? HeatColours.redToGreen : HeatColours.green,
+                      );
+                },
                 child: Container(
                   constraints: const BoxConstraints(minHeight: 44),
                   padding: const EdgeInsets.symmetric(vertical: 11),
-                  child: Text(
+                  child: Rolling(
                     green ? 'Use red to green' : 'Use green',
                     style: const TextStyle(
                       fontSize: 14,
@@ -208,8 +213,10 @@ class _DayLine extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        Rolling(
                           day == progress.today ? 'Today' : day.long,
+                          value: day.number,
+                          align: Alignment.centerLeft,
                           style: const TextStyle(
                             fontSize: 18,
                             height: 1.25,
@@ -226,7 +233,7 @@ class _DayLine extends ConsumerWidget {
                   if (total <= 7)
                     for (var i = 0; i < total; i++)
                       AnimatedContainer(
-                        duration: motion(context, 250),
+                        duration: motion(context, Pace.move),
                         width: 18,
                         height: 18,
                         margin: const EdgeInsets.only(left: 5),
@@ -248,16 +255,24 @@ class _DayLine extends ConsumerWidget {
             icon: Ico.star,
             label: 'Meaningful day',
             on: starred,
-            onTap: () => ref.read(marksProvider.notifier).toggleMeaningful(day),
+            onTap: () {
+              starred ? Feel.choose() : Feel.mark();
+              ref.read(marksProvider.notifier).toggleMeaningful(day);
+            },
           ),
-          if (canEdit) ...[
-            const SizedBox(width: 10),
-            RoundButton(
-              icon: Ico.pen,
-              label: 'Edit this day',
-              onTap: () => DayPage.open(context, day),
-            ),
-          ],
+          Reveal(
+            sideways: true,
+            child: !canEdit
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(left: 10),
+                    child: RoundButton(
+                      icon: Ico.pen,
+                      label: 'Edit this day',
+                      onTap: () => DayPage.open(context, day),
+                    ),
+                  ),
+          ),
         ],
       ),
     );
@@ -279,7 +294,14 @@ class _StreakCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                Expanded(child: Text('$streak-day streak', style: display(18))),
+                Expanded(
+                  child: Rolling(
+                    '$streak-day streak',
+                    value: streak,
+                    align: Alignment.centerLeft,
+                    style: display(18),
+                  ),
+                ),
                 const Text(
                   'Your week',
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
@@ -303,15 +325,17 @@ class _StreakCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(7),
                         ),
                       ),
-                      AnimatedContainer(
-                        duration: motion(context, 350),
-                        height: 14,
-                        width: streak == 0
+                      Grow(
+                        to: streak == 0
                             ? 0
                             : (w * streak.clamp(0, 100) / 100).clamp(14, w),
-                        decoration: BoxDecoration(
-                          color: Palette.green,
-                          borderRadius: BorderRadius.circular(7),
+                        builder: (context, width) => Container(
+                          height: 14,
+                          width: width,
+                          decoration: BoxDecoration(
+                            color: Palette.green,
+                            borderRadius: BorderRadius.circular(7),
+                          ),
                         ),
                       ),
                       for (final at in const [7, 30])

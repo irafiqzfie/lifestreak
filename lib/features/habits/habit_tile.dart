@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,6 +39,7 @@ class _HabitTileState extends ConsumerState<HabitTile> {
     final Habit(:id, :partner) = widget.habit;
     if (partner != null &&
         ref.read(friendsProvider.notifier).needsAsking(id, widget.day)) {
+      Feel.choose();
       setState(() => _asking = !_asking);
       return;
     }
@@ -48,7 +48,7 @@ class _HabitTileState extends ConsumerState<HabitTile> {
 
   void _toggle() {
     final Habit(:id, :partner) = widget.habit;
-    HapticFeedback.lightImpact();
+    widget.done ? Feel.choose() : Feel.mark();
     setState(() => _asking = false);
     if (partner == null) {
       ref.read(habitsProvider.notifier).toggle(id, widget.day);
@@ -104,35 +104,42 @@ class _HabitTileState extends ConsumerState<HabitTile> {
         onTap: _tap,
         onEdit: widget.onEdit,
       ),
-      if (_asking && widget.done)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Semantics(
-            container: true,
-            liveRegion: true,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('You both ticked this. Undo it for both?'),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SmallButton('Undo', quiet: true, onTap: _toggle),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: SmallButton(
-                        'Keep it',
-                        onTap: () => setState(() => _asking = false),
+      Reveal(
+        child: !_asking || !widget.done
+            ? null
+            : Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('You both ticked this. Undo it for both?'),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SmallButton(
+                              'Undo',
+                              quiet: true,
+                              onTap: _toggle,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: SmallButton(
+                              'Keep it',
+                              onTap: () => setState(() => _asking = false),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-        ),
+              ),
+      ),
     ],
   );
 }

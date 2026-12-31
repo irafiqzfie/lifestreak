@@ -78,10 +78,11 @@ class _TogetherPageState extends ConsumerState<TogetherPage> with Attempts {
           ),
         ),
         const SizedBox(height: 10),
-        Text(
+        Rolling(
           days == 0
               ? 'Start a streak together'
               : '${count(days, 'day')} in a row',
+          value: days,
           textAlign: TextAlign.center,
           style: display(26),
         ),
@@ -91,40 +92,54 @@ class _TogetherPageState extends ConsumerState<TogetherPage> with Attempts {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final habit in all.habits)
-                if (ids.contains(habit.id))
-                  HabitTile(
-                    key: ValueKey(habit.id),
-                    habit: habit,
-                    day: today,
-                    done: all.isDone(habit.id, today),
-                    onChanged: () => PerfectDayPage.celebrate(context, ref),
-                    onEdit: () => HabitForm.open(context, habit: habit),
-                  ),
-              if (open.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                SmallButton(
-                  snoozed ? 'Snooze sent' : 'Snooze $name',
-                  icon: Ico.bell,
-                  quiet: snoozed,
-                  onTap: snoozed || busy
-                      ? null
-                      : () => attempt(() async {
-                          await ref
-                              .read(friendsProvider.notifier)
-                              .snooze(open.first);
-                          return null;
-                        }),
-                ),
-                noteLine(),
-                const SizedBox(height: 8),
-                Muted(
-                  snoozed
-                      ? '$name sees it when they open Lifestreak'
-                      : 'One gentle reminder a day, shown in $name’s app',
-                  align: TextAlign.center,
-                ),
-              ],
+              LiveColumn(
+                wait: 260,
+                children: [
+                  for (final habit in all.habits)
+                    if (ids.contains(habit.id))
+                      HabitTile(
+                        key: ValueKey(habit.id),
+                        habit: habit,
+                        day: today,
+                        done: all.isDone(habit.id, today),
+                        onChanged: () => PerfectDayPage.celebrate(context, ref),
+                        onEdit: () => HabitForm.open(context, habit: habit),
+                      ),
+                ],
+              ),
+              Reveal(
+                child: open.isEmpty
+                    ? null
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const SizedBox(height: 8),
+                          SmallButton(
+                            snoozed ? 'Snooze sent' : 'Snooze $name',
+                            icon: Ico.bell,
+                            quiet: snoozed,
+                            sent: snoozed,
+                            onTap: snoozed || busy
+                                ? null
+                                : () => attempt(() async {
+                                    await ref
+                                        .read(friendsProvider.notifier)
+                                        .snooze(open.first);
+                                    Feel.mark();
+                                    return null;
+                                  }),
+                          ),
+                          noteLine(),
+                          const SizedBox(height: 8),
+                          Muted(
+                            snoozed
+                                ? '$name sees it when they open Lifestreak'
+                                : 'One gentle reminder a day, shown in $name’s app',
+                            align: TextAlign.center,
+                          ),
+                        ],
+                      ),
+              ),
             ],
           ),
         ),
@@ -191,7 +206,8 @@ class _Dot extends StatelessWidget {
   final double? size;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: motion(context, Pace.move),
     width: size,
     height: size,
     decoration: BoxDecoration(color: colour, shape: BoxShape.circle),

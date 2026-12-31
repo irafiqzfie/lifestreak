@@ -102,6 +102,7 @@ class _RoundPageState extends ConsumerState<RoundPage> {
         BigButton(
           'Start a $length-day round',
           onTap: () {
+            Feel.mark();
             marks.startRound(today, length);
             close();
           },
@@ -136,33 +137,35 @@ class RoundCard extends ConsumerWidget {
     if (round == null ||
         round.isOver(progress.today) ||
         progress.firstDay == null) {
-      return const SizedBox.shrink();
+      return const Reveal(child: null);
     }
     final day = round.dayNumber(progress.today);
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Press(
-        label: 'Round, day $day of ${round.length}',
-        onTap: () => RoundPage.open(context),
-        child: Panel(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${round.length}-day round',
-                      style: display(18),
+    return Reveal(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Press(
+          label: 'Round, day $day of ${round.length}',
+          onTap: () => RoundPage.open(context),
+          child: Panel(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${round.length}-day round',
+                        style: display(18),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Muted(day == round.length ? 'Last day' : 'Day $day'),
-                ],
-              ),
-              const SizedBox(height: 14),
-              RoundDots(round, progress),
-            ],
+                    const SizedBox(width: 10),
+                    Muted(day == round.length ? 'Last day' : 'Day $day'),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                RoundDots(round, progress),
+              ],
+            ),
           ),
         ),
       ),
@@ -194,7 +197,8 @@ class RoundDots extends StatelessWidget {
         physics: const NeverScrollableScrollPhysics(),
         children: [
           for (var day = round.start; day <= round.last; day += 1)
-            DecoratedBox(
+            AnimatedContainer(
+              duration: motion(context, Pace.move),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: progress.isPerfect(day)

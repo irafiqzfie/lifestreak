@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,11 +28,16 @@ class WelcomePage extends ConsumerWidget {
           constraints: const BoxConstraints(maxWidth: maxContentWidth),
           child: Column(
             children: [
-              const Expanded(
+              Expanded(
                 child: ClipRect(
                   child: SizedBox.expand(
                     child: ExcludeSemantics(
-                      child: CustomPaint(painter: _RingsPainter()),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: 1),
+                        duration: motion(context, Pace.grow * 2),
+                        builder: (context, t, _) =>
+                            CustomPaint(painter: _RingsPainter(t)),
+                      ),
                     ),
                   ),
                 ),
@@ -96,9 +103,11 @@ class WelcomePage extends ConsumerWidget {
   }
 }
 
-/// Rings that fill up from the outside in, around a tick.
+/// Rings around a tick. The tick is drawn first, then the rings come up
+/// around it, piece by piece.
 class _RingsPainter extends CustomPainter {
-  const _RingsPainter();
+  const _RingsPainter(this.t);
+  final double t;
 
   // Inner edge, outer edge, and the shade of each piece.
   static const _rings = [
@@ -115,21 +124,38 @@ class _RingsPainter extends CustomPainter {
     canvas
       ..translate(size.width / 2, size.height - 22 * scale)
       ..scale(scale);
-    for (final (inner, outer, shades) in _rings) {
+    for (final (ring, (inner, outer, shades)) in _rings.indexed) {
       final step = 180 / shades.length;
       for (final (i, shade) in shades.indexed) {
+        final start = .15 + ring * .1 + .2 * i / shades.length;
+        final up = Pace.bounce.transform(((t - start) / .25).clamp(0, 1));
+        if (up <= 0) continue;
+        final middle = Offset.fromDirection(
+          math.pi + (i + .5) * step * math.pi / 180,
+          (inner + outer) / 2,
+        );
+        canvas
+          ..save()
+          ..translate(middle.dx, middle.dy)
+          ..scale(up)
+          ..translate(-middle.dx, -middle.dy);
         paintPiece(
           canvas,
           ringPiece(Offset.zero, inner, outer, i * step, (i + 1) * step),
           greenRamp[shade],
         );
+        canvas.restore();
       }
     }
+    final tick = Path()
+      ..moveTo(-37, -43)
+      ..lineTo(-12, -18)
+      ..lineTo(36, -70);
+    final line = tick.computeMetrics().first;
+    final drawn = Curves.easeOut.transform((t / .3).clamp(0, 1));
+    if (drawn == 0) return;
     canvas.drawPath(
-      Path()
-        ..moveTo(-37, -43)
-        ..lineTo(-12, -18)
-        ..lineTo(36, -70),
+      line.extractPath(0, line.length * drawn),
       Paint()
         ..color = Palette.green
         ..style = PaintingStyle.stroke
@@ -140,5 +166,5 @@ class _RingsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RingsPainter old) => false;
+  bool shouldRepaint(_RingsPainter old) => old.t != t;
 }

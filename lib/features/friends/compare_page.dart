@@ -94,8 +94,8 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
             const SizedBox(height: 16),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(
-                '$score',
+              child: Rolling.number(
+                score,
                 style: display(52, height: 1, color: Palette.ink),
               ),
             ),
@@ -165,24 +165,33 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
               ),
               const SizedBox(height: 20),
               if (a + b > 0) ...[
-                Row(
-                  children: [
-                    for (final (i, n) in [a, b].indexed)
-                      if (n > 0)
-                        Expanded(
-                          flex: n,
-                          child: Container(
-                            height: 18,
-                            margin: EdgeInsets.only(
-                              left: i == 1 && a > 0 ? 4 : 0,
-                            ),
-                            decoration: BoxDecoration(
-                              color: i == 0 ? Palette.green : friendBlue,
-                              borderRadius: BorderRadius.circular(9),
+                // Both start in the middle, and the leader pushes ahead.
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: .5, end: a / (a + b)),
+                  duration: motion(context, Pace.grow),
+                  curve: Pace.glide,
+                  builder: (context, share, _) => Row(
+                    children: [
+                      for (final (i, n) in [
+                        (share * 1000).round(),
+                        1000 - (share * 1000).round(),
+                      ].indexed)
+                        if (n > 0)
+                          Expanded(
+                            flex: n,
+                            child: Container(
+                              height: 18,
+                              margin: EdgeInsets.only(
+                                left: i == 1 && share > 0 ? 4 : 0,
+                              ),
+                              decoration: BoxDecoration(
+                                color: i == 0 ? Palette.green : friendBlue,
+                                borderRadius: BorderRadius.circular(9),
+                              ),
                             ),
                           ),
-                        ),
-                  ],
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
               ],
@@ -253,14 +262,14 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
             'Share a habit with $name',
             onTap: () => HabitForm.open(context, friend: friend),
           ),
-        if (!_removing)
-          BigButton(
+        AskFirst(
+          asking: _removing,
+          button: BigButton(
             'Remove friend',
             quiet: true,
             onTap: () => setState(() => _removing = true),
-          )
-        else
-          Padding(
+          ),
+          question: Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Panel(
               child: Column(
@@ -282,6 +291,7 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
                     onTap: busy
                         ? null
                         : () => attempt(() async {
+                            Feel.remove();
                             await ref
                                 .read(friendsProvider.notifier)
                                 .remove(friend);
@@ -298,6 +308,7 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
               ),
             ),
           ),
+        ),
       ],
     );
   }

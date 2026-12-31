@@ -29,16 +29,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     super.dispose();
   }
 
+  /// Where between the pages we are, from 0 to 2.
+  double get _place =>
+      (_pages.hasClients && _pages.position.hasContentDimensions
+              ? _pages.page ?? _page.toDouble()
+              : _page.toDouble())
+          .clamp(0, 2);
+
   void _go(int page) {
-    final time = motion(context, 380);
+    final time = motion(context, Pace.move + 100);
     if (time == Duration.zero) {
       _pages.jumpToPage(page);
     } else {
-      _pages.animateToPage(
-        page,
-        duration: time,
-        curve: const Cubic(.3, .8, .3, 1),
-      );
+      _pages.animateToPage(page, duration: time, curve: Pace.glide);
     }
   }
 
@@ -55,14 +58,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       child: Press(
         label: i == 2 && news > 0 ? '$name, $news waiting for you' : name,
         selected: _page == i,
-        onTap: () => _go(i),
-        child: AnimatedContainer(
-          duration: motion(context, 200),
+        onTap: () {
+          if (_page != i) Feel.choose();
+          _go(i);
+        },
+        child: SizedBox(
           height: 54,
-          decoration: BoxDecoration(
-            color: _page == i ? p.inset : p.inset.withValues(alpha: 0),
-            borderRadius: BorderRadius.circular(27),
-          ),
           child: IconTheme(
             data: const IconThemeData(),
             child: Column(
@@ -116,11 +117,36 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                           borderRadius: BorderRadius.circular(32),
                           boxShadow: shadow,
                         ),
-                        child: Row(
+                        child: Stack(
                           children: [
-                            tab(0, 'Today', Ico.today),
-                            tab(1, 'Heatmap', Ico.grid),
-                            tab(2, 'Friends', Ico.people),
+                            Positioned.fill(
+                              child: AnimatedBuilder(
+                                animation: _pages,
+                                // Moves along with the page, under a finger
+                                // as well.
+                                builder: (context, child) => Align(
+                                  alignment: Alignment(_place - 1, 0),
+                                  child: child,
+                                ),
+                                child: FractionallySizedBox(
+                                  widthFactor: 1 / 3,
+                                  heightFactor: 1,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      color: p.inset,
+                                      borderRadius: BorderRadius.circular(27),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Row(
+                              children: [
+                                tab(0, 'Today', Ico.today),
+                                tab(1, 'Heatmap', Ico.grid),
+                                tab(2, 'Friends', Ico.people),
+                              ],
+                            ),
                           ],
                         ),
                       ),

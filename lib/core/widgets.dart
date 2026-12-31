@@ -1,18 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'icons.dart';
+import 'motion.dart';
 import 'theme.dart';
+
+export 'motion.dart';
 
 /// Phones are the target. Wider windows get a centred column.
 const maxContentWidth = 460.0;
 
-/// [normal], or no time at all when the person asked for less motion.
-Duration motion(BuildContext context, int normal) =>
-    MediaQuery.disableAnimationsOf(context)
-    ? Duration.zero
-    : Duration(milliseconds: normal);
-
-/// Anything tappable. Shrinks slightly while held.
+/// Anything tappable. Dips while held, and springs back.
 class Press extends StatefulWidget {
   const Press({
     super.key,
@@ -34,10 +31,43 @@ class Press extends StatefulWidget {
   State<Press> createState() => _PressState();
 }
 
-class _PressState extends State<Press> {
+class _PressState extends State<Press> with SingleTickerProviderStateMixin {
   bool _held = false, _focused = false;
+  double _depth = .04;
+  late final _dip = AnimationController(vsync: this)
+    ..addStatusListener((status) {
+      // A quick tap still gets its whole dip before it springs back.
+      if (status == AnimationStatus.completed && !_held) _release();
+    });
 
-  void _hold(bool value) => setState(() => _held = value);
+  void _hold() {
+    _held = true;
+    // About as many points for a small button as for a wide row.
+    _depth = (8 / (context.size?.width ?? 200)).clamp(.03, .1);
+    _dip.animateTo(1, duration: motion(context, Pace.dip));
+  }
+
+  void _letGo() {
+    _held = false;
+    if (_dip.value == 1) _release();
+  }
+
+  void _release() =>
+      _dip.animateBack(0, duration: motion(context, Pace.spring));
+
+  double get _scale {
+    final back = _dip.status == AnimationStatus.reverse;
+    final down = back
+        ? 1 - Pace.bounce.transform(1 - _dip.value)
+        : Curves.easeOut.transform(_dip.value);
+    return 1 - _depth * down;
+  }
+
+  @override
+  void dispose() {
+    _dip.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,12 +96,13 @@ class _PressState extends State<Press> {
           excludeFromSemantics: true,
           onTap: widget.onTap,
           onLongPress: widget.onLongPress,
-          onTapDown: (_) => _hold(true),
-          onTapUp: (_) => _hold(false),
-          onTapCancel: () => _hold(false),
-          child: AnimatedScale(
-            scale: _held ? .96 : 1,
-            duration: motion(context, 150),
+          onTapDown: (_) => _hold(),
+          onTapUp: (_) => _letGo(),
+          onTapCancel: _letGo,
+          child: AnimatedBuilder(
+            animation: _dip,
+            builder: (context, child) =>
+                Transform.scale(scale: _scale, child: child),
             child: DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(
@@ -131,23 +162,41 @@ class RoundButton extends StatelessWidget {
     onTap: onTap,
     label: label,
     selected: on,
-    child: Container(
-      width: 48,
-      height: 48,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: on ?? false
-            ? Palette.of(context).button
-            : Palette.of(context).surface,
-        shape: BoxShape.circle,
-      ),
-      child: LineIcon(
-        icon,
-        size: 23,
-        color: on ?? false
-            ? Palette.of(context).onButton
-            : Palette.of(context).text,
-      ),
+    child: Marked(
+      on: on ?? false,
+      builder: (context, fill, _) {
+        final p = Palette.of(context);
+        return Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: p.surface, shape: BoxShape.circle),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Transform.scale(
+                scale: fill.clamp(0, 1),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: p.button,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const SizedBox.square(dimension: 48),
+                ),
+              ),
+              Transform.scale(
+                // Only the way past full shows, as a small hop.
+                scale: 1 + (fill - 1).clamp(0, 1) * 2,
+                child: LineIcon(
+                  icon,
+                  size: 23,
+                  color: Color.lerp(p.text, p.onButton, fill.clamp(0, 1)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     ),
   );
 }
@@ -171,7 +220,7 @@ class BigButton extends StatelessWidget {
     return Press(
       onTap: onTap,
       child: AnimatedOpacity(
-        duration: motion(context, 200),
+        duration: motion(context, Pace.quick),
         opacity: onTap == null ? .4 : 1,
         child: Container(
           constraints: BoxConstraints(minHeight: quiet ? 52 : 60),
@@ -181,7 +230,7 @@ class BigButton extends StatelessWidget {
             color: quiet ? null : color ?? p.button,
             borderRadius: BorderRadius.circular(30),
           ),
-          child: Text(
+          child: Rolling(
             text,
             textAlign: TextAlign.center,
             style: TextStyle(
@@ -200,7 +249,7 @@ class BigButton extends StatelessWidget {
   }
 }
 
-/// A row of choices where exactly one is on.
+/// A row of choices where exactly one is on. The highlight slides to it.
 class Choices<T> extends StatelessWidget {
   const Choices({
     super.key,
@@ -225,40 +274,67 @@ class Choices<T> extends StatelessWidget {
         color: p.inset,
         borderRadius: BorderRadius.circular(26),
       ),
-      child: Row(
-        children: [
-          for (final MapEntry(:key, value: name) in options.entries)
-            Expanded(
-              flex: fit ? name.length + 3 : 1,
-              child: Press(
-                onTap: () => onPick(key),
-                label: name,
-                selected: key == value,
-                child: AnimatedContainer(
-                  duration: motion(context, 200),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final parts = [
+            for (final name in options.values) fit ? name.length + 3 : 1,
+          ];
+          final part = box.maxWidth / parts.fold(0, (a, b) => a + b);
+          final at = options.keys.toList().indexOf(value);
+          return Stack(
+            children: [
+              if (at >= 0)
+                AnimatedPositioned(
+                  duration: motion(context, Pace.move),
+                  curve: Pace.glide,
+                  left: part * parts.take(at).fold(0, (a, b) => a + b),
+                  width: part * parts[at],
                   height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: key == value
-                        ? p.selected
-                        : p.selected.withValues(alpha: 0),
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: key == value ? p.text : p.muted,
-                      ),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: p.selected,
+                      borderRadius: BorderRadius.circular(22),
                     ),
                   ),
                 ),
+              Row(
+                children: [
+                  for (final (i, MapEntry(:key, value: name))
+                      in options.entries.indexed)
+                    Expanded(
+                      flex: parts[i],
+                      child: Press(
+                        onTap: () {
+                          if (key != value) Feel.choose();
+                          onPick(key);
+                        },
+                        label: name,
+                        selected: key == value,
+                        child: Container(
+                          height: 44,
+                          alignment: Alignment.center,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: AnimatedDefaultTextStyle(
+                              duration: motion(context, Pace.quick),
+                              style: DefaultTextStyle.of(context).style.merge(
+                                TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  color: key == value ? p.text : p.muted,
+                                ),
+                              ),
+                              child: Text(name),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -271,8 +347,12 @@ class PageHead extends StatelessWidget {
     required this.over,
     required this.title,
     required this.trailing,
+    this.value,
   });
   final String over, title;
+
+  /// The number in the title, which decides which way it rolls.
+  final int? value;
   final Widget trailing;
 
   @override
@@ -288,7 +368,12 @@ class PageHead extends StatelessWidget {
               header: true,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(title, style: display(28)),
+                child: Rolling(
+                  title,
+                  value: value,
+                  align: Alignment.centerLeft,
+                  style: display(28),
+                ),
               ),
             ),
           ],
@@ -392,11 +477,15 @@ class SmallButton extends StatelessWidget {
     required this.onTap,
     this.quiet = false,
     this.icon,
+    this.sent = false,
   });
   final String text;
   final VoidCallback? onTap;
   final bool quiet;
   final Ico? icon;
+
+  /// Draws a tick before the words, once what it does is done.
+  final bool sent;
 
   @override
   Widget build(BuildContext context) {
@@ -405,7 +494,7 @@ class SmallButton extends StatelessWidget {
     return Press(
       onTap: onTap,
       child: AnimatedOpacity(
-        duration: motion(context, 200),
+        duration: motion(context, Pace.quick),
         opacity: onTap == null ? .5 : 1,
         child: Container(
           constraints: const BoxConstraints(minHeight: 48),
@@ -418,12 +507,25 @@ class SmallButton extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon case final icon?) ...[
-                LineIcon(icon, size: 20, color: ink),
-                const SizedBox(width: 8),
-              ],
+              Marked(
+                on: sent,
+                builder: (context, fill, _) => Padding(
+                  padding: EdgeInsets.only(
+                    right: icon != null || fill > 0 ? 8 : 0,
+                  ),
+                  child: SizedBox(
+                    width: icon == null ? 20 * fill.clamp(0, 1) : 20,
+                    height: 20,
+                    child: fill > 0
+                        ? CustomPaint(painter: _DrawnTick(fill, ink))
+                        : icon == null
+                        ? null
+                        : LineIcon(icon!, size: 20, color: ink),
+                  ),
+                ),
+              ),
               Flexible(
-                child: Text(
+                child: Rolling(
                   text,
                   textAlign: TextAlign.center,
                   style: TextStyle(fontWeight: FontWeight.w700, color: ink),
@@ -435,4 +537,74 @@ class SmallButton extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DrawnTick extends CustomPainter {
+  const _DrawnTick(this.drawn, this.color);
+  final double drawn;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => Ico.check.paint(
+    canvas,
+    Offset.zero,
+    20,
+    color,
+    weight: 2.6,
+    drawn: drawn,
+  );
+
+  @override
+  bool shouldRepaint(_DrawnTick old) =>
+      old.drawn != drawn || old.color != color;
+}
+
+/// A round highlight around one of several things to choose from.
+class ChoiceEdge extends StatelessWidget {
+  const ChoiceEdge({
+    super.key,
+    required this.on,
+    required this.radius,
+    required this.padding,
+    required this.child,
+    this.minHeight = 0,
+  });
+  final bool on;
+  final double radius, minHeight;
+  final EdgeInsets padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Palette.of(context);
+    return AnimatedContainer(
+      duration: motion(context, Pace.move),
+      curve: Pace.glide,
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: padding,
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(width: 3, color: on ? p.text : p.surface),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// The question before something is deleted, in place of the button that asked
+/// for it.
+class AskFirst extends StatelessWidget {
+  const AskFirst({
+    super.key,
+    required this.asking,
+    required this.button,
+    required this.question,
+  });
+  final bool asking;
+  final Widget button, question;
+
+  @override
+  Widget build(BuildContext context) =>
+      Swap(id: asking, child: asking ? question : button);
 }
