@@ -15,6 +15,8 @@ import 'features/friends/friends_controller.dart';
 import 'features/friends/friends_remote.dart';
 import 'features/habits/habits_controller.dart';
 import 'features/home/home_shell.dart';
+import 'features/home_widget/widget_controller.dart';
+import 'features/home_widget/widget_service.dart';
 import 'features/pro/pro_controller.dart';
 import 'features/pro/shop.dart';
 import 'features/reminders/reminder_controller.dart';
@@ -53,6 +55,7 @@ Future<void> main() async {
         accountServiceProvider.overrideWithValue(accounts),
         reminderServiceProvider.overrideWithValue(reminders),
         shopProvider.overrideWithValue(shop),
+        widgetServiceProvider.overrideWithValue(PhoneWidgetService.open()),
         syncRemoteProvider.overrideWithValue(
           accounts == null ? null : FirebaseSyncRemote(accounts.database),
         ),
@@ -80,6 +83,7 @@ class LifestreakApp extends ConsumerWidget {
     ref.listen(syncProvider, (_, _) {});
     ref.listen(reminderSchedulerProvider, (_, _) {});
     ref.listen(proProvider, (_, _) {});
+    ref.listen(widgetUpdaterProvider, (_, _) {});
     ref.listen(friendsPublisherProvider, (_, _) {});
     // Someone who already has habits never needs the welcome screen.
     final ready =

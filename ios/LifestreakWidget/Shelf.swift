@@ -1,0 +1,28 @@
+import Foundation
+
+/// The place the app and its widgets share, like a shelf between two rooms.
+/// The app puts a picture of the habits on it, the widget leaves taps on it.
+enum Shelf {
+  private static let store: UserDefaults? = {
+    guard let group = Bundle.main.object(forInfoDictionaryKey: "SharedGroup") as? String
+    else { return nil }
+    return UserDefaults(suiteName: group)
+  }()
+
+  static var picture: String? {
+    get { store?.string(forKey: "picture") }
+    set { store?.set(newValue, forKey: "picture") }
+  }
+
+  /// `<day number>|<habit id>`, and whether it was marked done or not done.
+  static var taps: [String: Bool] {
+    get { store?.dictionary(forKey: "taps") as? [String: Bool] ?? [:] }
+    set { store?.set(newValue, forKey: "taps") }
+  }
+
+  /// Today's reminders, put aside once every habit is done.
+  static var reminders: Data? {
+    get { store?.data(forKey: "reminders") }
+    set { store?.set(newValue, forKey: "reminders") }
+  }
+}

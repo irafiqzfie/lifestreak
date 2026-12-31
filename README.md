@@ -30,6 +30,7 @@ Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` ma
 - **Snooze:** one gentle reminder a day to a friend about an unfinished shared habit. It shows inside their app; there is no message on the lock screen, because that needs a server.
 - **Lifestreak Pro:** free for 3 habits and 1 reminder, without limits and with friends in the yearly plan. If Pro ends, nothing already there is taken away.
 - **Motion:** every kind of action moves in its own way, the same on every page. The list is at the top of `lib/core/motion.dart`. Nothing moves when the phone is set to reduce motion.
+- **Home Screen widgets (iPhone, iOS 17 or newer):** Today, in three sizes, with the half ring, the streak and habits to tick without opening the app. Heatmap, in two sizes, with the last weeks.
 - **Settings:** light, dark or system look, heatmap colours, first day of the week.
 - **Account (optional):** sign in with an email and password through Firebase, choose a new password by email, sign out, delete the account.
 - **Syncing (optional):** while signed in, habits, ticks, rounds and meaningful days are kept the same on every device. The app works offline and catches up later. If two devices change the same thing, the later change wins.
@@ -66,6 +67,17 @@ To try buying it without a real account or money, open `ios/Runner.xcworkspace` 
 
 The app asks the store on the phone whether Pro is active. There is no server that checks it as well.
 
+## The widgets
+
+They are a small separate program, in `ios/LifestreakWidget`. The app leaves it a picture of the habits (`lib/features/home_widget`), and it leaves the app what was tapped. The app takes those taps in when it next opens, so other devices and friends see them from then on. Until then the widget counts them itself, also over midnight. A shared habit that a friend ticked opens the app instead, as undoing that needs a question.
+
+App and widget share a small storage that Apple calls an App Group, named after `LIFESTREAK_ID` in `ios/Flutter/App.xcconfig`. To sign a copy with another name or team, leave the project file alone and make `ios/Flutter/Own.xcconfig`, which git ignores:
+
+```
+LIFESTREAK_ID = your.own.name
+DEVELOPMENT_TEAM = YOURTEAMID
+```
+
 ## The icon
 
 `design/icon-light.svg` is the source, with dark and tinted versions for iPhone beside it. The images made from it are in `ios/Runner/Assets.xcassets`, `android/app/src/main/res` and `web`.
@@ -89,6 +101,7 @@ The app asks the store on the phone whether Pro is active. There is no server th
 - `test/first_steps_test.dart`: the same, from the outside
 - `lib/features/welcome/preview.dart`: what stands in for the store, reminders and friends in the browser preview
 - `test/friends_test.dart`: friends and shared habits on two phones, with a pretend cloud
+- `test/home_widget_test.dart`: what the app and the widgets tell each other
 - `test/sync_test.dart`: syncing between devices, with a pretend cloud
 - `docs`: the help page, Privacy Policy and Terms for the web, which the App Store asks for. `test/website_test.dart` keeps the last two the same as in the app. They are online at https://irafiqzfie.github.io/lifestreak/, from the `gh-pages` branch; after changing `docs`, update it with `git subtree push --prefix docs origin gh-pages`
 - `web-app`: an earlier, separate web version, unchanged
