@@ -12,6 +12,7 @@ import 'package:lifestreak/features/friends/friends_remote.dart';
 import 'package:lifestreak/features/habits/habits_controller.dart';
 import 'package:lifestreak/features/pro/shop.dart';
 import 'package:lifestreak/features/sync/sync_controller.dart';
+import 'package:lifestreak/features/sync/sync_remote.dart';
 import 'package:lifestreak/main.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -427,6 +428,44 @@ void main() {
     await ben.friends.refresh();
     await ben.settle();
     expect(ben.names, isEmpty);
+  });
+
+  test('deleting the account leaves no shared habit behind in it', () async {
+    final own = FakeCloud();
+    final (ana, ben) = await sharing(bens: own);
+    final sync = ben.box.read(syncProvider.notifier);
+    await sync.hold(
+      () => ben.friends.hold(() async {
+        await cloud.remove(ben.state.accepted.single.pair);
+        await ben.settle();
+        expect(ben.own, ['Walk']);
+        await sync.sync();
+        expect(own.rows(SyncTable.habits), isEmpty);
+        ben.accounts.become(null);
+      }),
+    );
+    await sync.sync();
+    expect(own.rows(SyncTable.habits), isEmpty);
+    await ana.settle();
+    expect(ana.own, ['Walk']);
+  });
+
+  test('syncing goes on when deleting the account fails', () async {
+    final own = FakeCloud();
+    final (_, ben) = await sharing(bens: own);
+    final sync = ben.box.read(syncProvider.notifier);
+    await expectLater(
+      sync.hold(
+        () => ben.friends.hold(() async {
+          await cloud.remove(ben.state.accepted.single.pair);
+          await ben.settle();
+          throw AccountProblem.offline;
+        }),
+      ),
+      throwsA(AccountProblem.offline),
+    );
+    await sync.sync();
+    expect(own.rows(SyncTable.habits).single['name'], 'Walk');
   });
 
   test('both stopping at the same time doesn’t get stuck', () async {

@@ -34,10 +34,11 @@ final syncProvider = NotifierProvider<SyncController, SyncStatus>(
 class SyncController extends Notifier<SyncStatus> {
   Timer? _soon;
   Future<void>? _running;
-  bool _again = false;
+  bool _again = false, _held = false;
 
   @override
   SyncStatus build() {
+    _held = false;
     final remote = ref.watch(syncRemoteProvider);
     final account = ref.watch(accountProvider);
     if (remote == null || account == null) return SyncStatus.off;
@@ -68,8 +69,24 @@ class SyncController extends Notifier<SyncStatus> {
     ref.invalidateSelf();
   }
 
+  /// Sends nothing while [action] deletes the account, so nothing is left
+  /// behind in it. Starts again if that fails.
+  Future<void> hold(Future<void> Function() action) async {
+    _held = true;
+    _soon?.cancel();
+    await _running;
+    try {
+      await action();
+    } catch (_) {
+      _held = false;
+      if (ref.mounted) unawaited(sync());
+      rethrow;
+    }
+  }
+
   Future<void> sync() {
     _soon?.cancel();
+    if (_held) return Future.value();
     if (_running case final running?) {
       _again = true;
       return running;
@@ -80,7 +97,7 @@ class SyncController extends Notifier<SyncStatus> {
   Future<void> _run() async {
     do {
       _again = false;
-      if (!ref.mounted) return;
+      if (!ref.mounted || _held) return;
       final account = ref.read(accountProvider)?.id;
       final remote = ref.read(syncRemoteProvider);
       if (account == null || remote == null) return;

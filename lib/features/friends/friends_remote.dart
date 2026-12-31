@@ -164,6 +164,10 @@ class FirebaseFriendsRemote implements FriendsRemote {
       await _erase(_pair(pair).collection(part));
     }
     await _pair(pair).delete().timeout(_patience);
+    // A tick from the other phone may have arrived in between.
+    for (final part in const ['years', 'habits']) {
+      await _erase(_pair(pair).collection(part));
+    }
   }
 
   @override

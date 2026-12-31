@@ -135,7 +135,7 @@ class FriendsController extends Notifier<FriendsState> {
   StreamSubscription<List<Friend>>? _listening;
   Timer? _soon;
   Future<void>? _running;
-  bool _again = false, _wantTotals = true;
+  bool _again = false, _held = false, _wantTotals = true;
   Totals? _toPublish;
   String? _published;
 
@@ -150,6 +150,7 @@ class FriendsController extends Notifier<FriendsState> {
     _waiting.clear();
     _fetched.clear();
     _published = null;
+    _held = false;
     _wantTotals = true;
     var saved = _read();
     if (account != null && saved.me != account) {
@@ -471,8 +472,24 @@ class FriendsController extends Notifier<FriendsState> {
     _soon = Timer(const Duration(seconds: 1), sync);
   }
 
+  /// Sends nothing while [action] deletes the account, so nothing is left
+  /// behind in it. Starts again if that fails.
+  Future<void> hold(Future<void> Function() action) async {
+    _held = true;
+    _soon?.cancel();
+    await _running;
+    try {
+      await action();
+    } catch (_) {
+      _held = false;
+      if (ref.mounted) unawaited(sync());
+      rethrow;
+    }
+  }
+
   Future<void> sync() {
     _soon?.cancel();
+    if (_held) return Future.value();
     if (_running case final running?) {
       _again = true;
       return running;
@@ -483,7 +500,7 @@ class FriendsController extends Notifier<FriendsState> {
   Future<void> _run() async {
     do {
       _again = false;
-      if (!ref.mounted || !state.active) return;
+      if (!ref.mounted || !state.active || _held) return;
       final me = state.me!;
       // Signing out half way must not mix two people.
       bool stillSame() => ref.mounted && state.active && state.me == me;

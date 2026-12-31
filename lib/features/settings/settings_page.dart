@@ -323,7 +323,13 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
 
   Future<void> _delete() async {
     // The account goes first, so a failure leaves everything as it was.
-    await ref.read(accountServiceProvider)!.deleteAccount(_password.text);
+    final service = ref.read(accountServiceProvider)!;
+    final friends = ref.read(friendsProvider.notifier);
+    // Ending friendships turns shared habits into my own. Those must not be
+    // saved to an account that is being deleted.
+    await ref
+        .read(syncProvider.notifier)
+        .hold(() => friends.hold(() => service.deleteAccount(_password.text)));
     await ref.read(habitsProvider.notifier).clear();
     await ref.read(friendsProvider.notifier).clear();
     await ref.read(settingsProvider.notifier).setWelcomed(false);
