@@ -90,7 +90,13 @@ class Accounts implements AccountService {
   @override
   Future<void> signOut() async => become(null);
   @override
-  Future<void> deleteAccount(String password) async => become(null);
+  bool get offersApple => false;
+  @override
+  bool get usesApple => false;
+  @override
+  Future<void> signInWithApple() async {}
+  @override
+  Future<void> deleteAccount(String? password) async => become(null);
 }
 
 class Device {

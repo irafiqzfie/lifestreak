@@ -39,6 +39,18 @@ The project is `lifestreak-ddd98`, with its database in Singapore. The web, iPho
 
 To try it on one computer without the real project, run `firebase emulators:start --project demo-lifestreak`, then `flutter run -d chrome --dart-define=EMULATOR=true`.
 
+## Switching on Sign in with Apple
+
+It is written, but off: Apple only gives this ability to apps in its paid Developer Program. Until then the button doesn't show, and everything else works as before. To switch it on:
+
+1. On developer.apple.com, turn on Sign in with Apple for `app.lifestreak.my`, then make a Services ID and a Sign in with Apple key.
+2. In the Firebase console, under Authentication, Sign-in method, turn on Apple. Fill in the Services ID, the team ID, the key ID and the key: without them, Apple isn't told when someone deletes their account. The key is a secret, so never put it in this repository.
+3. In Xcode, add the Sign in with Apple capability to Runner.
+4. Build with `--dart-define=APPLE_SIGN_IN=true`.
+5. Try it on a real iPhone: signing in, closing Apple's window, hiding the email address, and deleting the account.
+
+It is for iPhone only. Someone who hides their email address from Lifestreak gets a new account, even if they already had one with a password. For password reset emails to reach hidden addresses, add Firebase's sender address to Apple's private email relay.
+
 ## Selling Pro
 
 The plan's name in the App Store and Google Play is `lifestreak_pro_yearly`. The app shows whatever price the store gives.
@@ -53,6 +65,7 @@ The app asks the store on the phone whether Pro is active. There is no server th
 
 ## Not built yet
 
+- Sign in with Apple is written but not switched on or tried on an iPhone.
 - Snoozes on the lock screen.
 - Turning a habit you already have into a shared one.
 - Buying Pro and reminders on Android are written but not tried yet.

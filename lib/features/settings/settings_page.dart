@@ -308,6 +308,7 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
         setState(
           () => _problem = switch (error) {
             AccountProblem.wrongDetails => 'That password isn’t right.',
+            AccountProblem.cancelled => null,
             AccountProblem.tooManyTries =>
               'Too many tries. Please wait a few minutes.',
             AccountProblem.offline =>
@@ -329,7 +330,13 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
     // saved to an account that is being deleted.
     await ref
         .read(syncProvider.notifier)
-        .hold(() => friends.hold(() => service.deleteAccount(_password.text)));
+        .hold(
+          () => friends.hold(
+            () => service.deleteAccount(
+              service.usesApple ? null : _password.text,
+            ),
+          ),
+        );
     await ref.read(habitsProvider.notifier).clear();
     await ref.read(friendsProvider.notifier).clear();
     await ref.read(settingsProvider.notifier).setWelcomed(false);
@@ -367,6 +374,8 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
+                    if (service.usesApple)
+                      const Muted('Using Sign in with Apple'),
                     Semantics(
                       liveRegion: true,
                       child: Muted(switch (sync) {
@@ -427,16 +436,17 @@ class _AccountSectionState extends ConsumerState<_AccountSection> {
                       ),
                     ] else ...[
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Your account, your friends and all your habits will '
-                        'be deleted. This can’t be undone. Enter your password '
-                        'to go ahead.',
+                        'be deleted. This can’t be undone. '
+                        '${service.usesApple ? 'Apple will ask you to confirm it’s you.' : 'Enter your password to go ahead.'}',
                       ),
-                      AccountField(
-                        label: 'Password',
-                        controller: _password,
-                        secret: true,
-                      ),
+                      if (!service.usesApple)
+                        AccountField(
+                          label: 'Password',
+                          controller: _password,
+                          secret: true,
+                        ),
                       const SizedBox(height: 16),
                       BigButton(
                         _busy ? 'Deleting' : 'Delete account for good',

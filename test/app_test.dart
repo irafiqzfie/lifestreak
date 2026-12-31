@@ -24,6 +24,10 @@ class FakeAccounts implements AccountService {
   final sent = <String>[];
   AccountProblem? fails;
   @override
+  bool offersApple = false;
+  @override
+  bool usesApple = false;
+  @override
   Account? current;
   @override
   Stream<Account?> get changes => _changes.stream;
@@ -50,8 +54,17 @@ class FakeAccounts implements AccountService {
   @override
   Future<void> signOut() async => become(null);
   @override
-  Future<void> deleteAccount(String password) async {
-    if (password != 'secret123') throw AccountProblem.wrongDetails;
+  Future<void> signInWithApple() async {
+    if (fails case final problem?) throw problem;
+    usesApple = true;
+    become('x1y2@privaterelay.appleid.com');
+  }
+
+  @override
+  Future<void> deleteAccount(String? password) async {
+    if (usesApple ? password != null : password != 'secret123') {
+      throw AccountProblem.wrongDetails;
+    }
     if (fails case final problem?) throw problem;
     become(null);
   }
@@ -424,6 +437,60 @@ void main() {
     expect(store.read('habit_list'), oldList);
     accounts.fails = null;
     await scrollTo(tester, 'Delete account for good');
+    await tester.tap(find.text('Delete account for good'));
+    await tester.pumpAndSettle();
+    expect(find.text('Get started'), findsOne);
+    expect(store.read('habit_list'), isNull);
+  });
+
+  testWidgets('without the Apple setup there is no Apple button', (
+    tester,
+  ) async {
+    await open(tester, MemoryStore(), accounts: FakeAccounts());
+    await tester.tap(find.text('I have an account'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Apple'), findsNothing);
+  });
+
+  testWidgets('sign in with Apple, then delete that account', (tester) async {
+    final accounts = FakeAccounts()
+      ..offersApple = true
+      ..fails = AccountProblem.cancelled;
+    final store = MemoryStore({'habit_list': oldList});
+    await open(tester, store, accounts: accounts);
+    await tester.tap(label('Settings').hitTestable());
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'Sign in');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+
+    // Closing Apple's window changes nothing and isn't called a mistake.
+    await tester.tap(find.text('Continue with Apple'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('didn’t work'), findsNothing);
+    expect(find.text('Continue with Apple'), findsOne);
+    accounts.fails = AccountProblem.offline;
+    await tester.tap(find.text('Continue with Apple'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('offline'), findsOne);
+
+    accounts.fails = null;
+    await tester.tap(find.text('Continue with Apple'));
+    await tester.pumpAndSettle();
+    await tester.tap(label('Settings').hitTestable());
+    await tester.pumpAndSettle();
+    await scrollTo(tester, 'Delete account');
+    expect(find.text('Using Sign in with Apple'), findsOne);
+    await tester.tap(find.text('Delete account'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    accounts.fails = AccountProblem.cancelled;
+    await scrollTo(tester, 'Delete account for good');
+    await tester.tap(find.text('Delete account for good'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('couldn’t be deleted'), findsNothing);
+    expect(store.read('habit_list'), oldList);
+    accounts.fails = null;
     await tester.tap(find.text('Delete account for good'));
     await tester.pumpAndSettle();
     expect(find.text('Get started'), findsOne);

@@ -6,6 +6,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../settings/settings_controller.dart';
 import 'account_service.dart';
+import 'apple_button.dart';
 
 /// Signs in or creates an account with an email address and a password.
 class SignInPage extends ConsumerStatefulWidget {
@@ -39,19 +40,24 @@ class _SignInPageState extends ConsumerState<SignInPage> {
     _emailProblem = _passwordProblem = _note = null;
   });
 
-  Future<void> _run(Future<void> Function(String email) action) async {
+  Future<void> _run(Future<void> Function(String email) action) =>
+      _attempt(() async {
+        final email = _email.text.trim();
+        if (!_emailShape.hasMatch(email)) {
+          _emailProblem = 'That doesn’t look like an email address.';
+        } else {
+          await action(email);
+        }
+      });
+
+  Future<void> _attempt(Future<void> Function() action) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _emailProblem = _passwordProblem = _note = null;
     });
     try {
-      final email = _email.text.trim();
-      if (!_emailShape.hasMatch(email)) {
-        _emailProblem = 'That doesn’t look like an email address.';
-      } else {
-        await action(email);
-      }
+      await action();
     } on AccountProblem catch (problem) {
       switch (problem) {
         case AccountProblem.wrongDetails:
@@ -62,6 +68,8 @@ class _SignInPageState extends ConsumerState<SignInPage> {
           _passwordProblem = 'Please choose a longer password.';
         case AccountProblem.tooManyTries:
           _note = 'Too many tries. Please wait a few minutes.';
+        case AccountProblem.cancelled:
+          break;
         case AccountProblem.offline:
           _note = 'You seem to be offline. Please try again later.';
         case AccountProblem.other:
@@ -96,6 +104,7 @@ class _SignInPageState extends ConsumerState<SignInPage> {
 
   @override
   Widget build(BuildContext context) {
+    final service = ref.watch(accountServiceProvider)!;
     ref.listen(accountProvider, (_, account) {
       if (account == null) return;
       ref.read(settingsProvider.notifier).setWelcomed(true);
@@ -112,6 +121,14 @@ class _SignInPageState extends ConsumerState<SignInPage> {
         const SizedBox(height: 8),
         const Text('An account keeps your habits the same on every device.'),
         const SizedBox(height: 20),
+        if (service.offersApple) ...[
+          AppleButton(
+            onTap: _busy ? null : () => _attempt(service.signInWithApple),
+          ),
+          const SizedBox(height: 20),
+          const Muted('Or use your email', align: TextAlign.center),
+          const SizedBox(height: 4),
+        ],
         AutofillGroup(
           child: Column(
             children: [

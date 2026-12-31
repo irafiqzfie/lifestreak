@@ -34,6 +34,9 @@ Future<void> main() async {
         font,
       ], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
     }
+    yield LicenseEntryWithLineBreaks([
+      'sign_in_with_apple',
+    ], await rootBundle.loadString('assets/licences/apple-logo.txt'));
   });
   final store = await Store.open();
   // The preview can't reach the outside world, so it leaves accounts out.
