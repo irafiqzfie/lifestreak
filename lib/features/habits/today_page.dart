@@ -5,6 +5,7 @@ import '../../core/clock.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../challenges/challenge_page.dart';
 import '../home/home_shell.dart';
 import '../moments/daily_message.dart';
 import '../moments/moment_card.dart';
@@ -114,6 +115,7 @@ class TodayPage extends ConsumerWidget {
               : const SizedBox.shrink(),
         ),
         const RoundCard(),
+        const ChallengeCard(),
         Reveal(
           child: switch (badge) {
             (final name, final goal, final colour)? => Padding(

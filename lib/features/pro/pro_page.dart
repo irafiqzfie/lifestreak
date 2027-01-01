@@ -337,6 +337,7 @@ class _Compare extends StatelessWidget {
         row('Habits', '$freeHabits', 'Unlimited'),
         row('Reminders', '$freeReminders', 'Multiple'),
         row('Friends', 'No', 'Yes'),
+        row('Export', 'No', 'Yes'),
       ],
     );
   }

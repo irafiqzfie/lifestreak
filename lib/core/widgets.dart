@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'icons.dart';
@@ -462,6 +464,79 @@ class SectionTitle extends StatelessWidget {
       container: true,
       header: true,
       child: Text(text, style: display(18)),
+    ),
+  );
+}
+
+/// A line that opens another page.
+class MoreRow extends StatelessWidget {
+  const MoreRow({
+    super.key,
+    required this.name,
+    required this.note,
+    required this.onTap,
+  });
+  final String name, note;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Press(
+    onTap: onTap,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    fontSize: 17,
+                    height: 1.25,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Muted(note),
+              ],
+            ),
+          ),
+          LineIcon(Ico.go, size: 20, color: Palette.of(context).muted),
+        ],
+      ),
+    ),
+  );
+}
+
+/// How far something has come, from 0 to 1, as a thin bar.
+class Meter extends StatelessWidget {
+  const Meter(this.value, {super.key, this.height = 10, this.colour});
+  final double value, height;
+  final Color? colour;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: height,
+    alignment: Alignment.centerLeft,
+    decoration: BoxDecoration(
+      color: Palette.of(context).inset,
+      borderRadius: BorderRadius.circular(height / 2),
+    ),
+    child: LayoutBuilder(
+      builder: (context, box) => Grow(
+        to: value.clamp(0, 1),
+        builder: (context, value) => Container(
+          width: value == 0
+              ? 0
+              : math.min(box.maxWidth, math.max(height, box.maxWidth * value)),
+          height: height,
+          decoration: BoxDecoration(
+            color: colour ?? Palette.green,
+            borderRadius: BorderRadius.circular(height / 2),
+          ),
+        ),
+      ),
     ),
   );
 }

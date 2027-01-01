@@ -77,6 +77,11 @@ final canAddHabitProvider = Provider<bool>(
 final canAddFriendProvider = Provider<bool>(
   (ref) => ref.watch(shopProvider) == null || ref.watch(proProvider),
 );
+
+/// Exporting comes with Pro.
+final canExportProvider = Provider<bool>(
+  (ref) => ref.watch(shopProvider) == null || ref.watch(proProvider),
+);
 final canAddReminderProvider = Provider<bool>(
   (ref) =>
       ref.watch(shopProvider) == null ||

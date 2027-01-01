@@ -11,6 +11,7 @@ import 'core/motion.dart';
 import 'core/store.dart';
 import 'core/theme.dart';
 import 'features/account/account_service.dart';
+import 'features/export/exporter.dart';
 import 'features/friends/friends_controller.dart';
 import 'features/friends/friends_remote.dart';
 import 'features/habits/habits_controller.dart';
@@ -66,6 +67,7 @@ Future<void> main() async {
               ? null
               : FirebaseFriendsRemote(accounts.database),
         ),
+        if (isPreview) exporterProvider.overrideWithValue(PretendExporter()),
         if (isPreview) friendAccountProvider.overrideWith(pretendAccount),
       ],
       child: const LifestreakApp(),

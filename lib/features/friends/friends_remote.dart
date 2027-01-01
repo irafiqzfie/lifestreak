@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/day.dart';
 import 'friend.dart';
+import 'friend_challenge.dart';
 
 enum Asked { sent, waiting, nowFriends, friendsAlready, unknownCode, yourself }
 
@@ -29,6 +30,9 @@ abstract class FriendsRemote {
   Future<void> share(String pair, List<(SharedHabit, Set<Day>)> changes);
   Future<void> snooze(String me, String pair, Snooze snooze);
 
+  /// Replaces the challenge of a pair, or removes it.
+  Future<void> setChallenge(String pair, FriendChallenge? challenge);
+
   Future<Totals?> totals(String person);
   Future<void> publish(String me, Totals totals);
 }
@@ -38,8 +42,8 @@ abstract class FriendsRemote {
 /// - `users/<account>/friends/profile`: my name and code
 /// - `codes/<code>`: whose code it is
 /// - `people/<account>`: the totals friends can see
-/// - `pairs/<a>_<b>`: a friendship or request, with `habits` and `years` below
-///   it for what the two share
+/// - `pairs/<a>_<b>`: a friendship or request, with the challenge between the
+///   two, and `habits` and `years` below it for what they share
 ///
 /// The app listens to its pairs only. Every shared change also marks the pair,
 /// so the other phone hears of it and fetches the rest.
@@ -99,6 +103,7 @@ class FirebaseFriendsRemote implements FriendsRemote {
         touched: '${touched.seconds}.${touched.nanoseconds}',
         snoozeFrom: snooze(other),
         snoozeTo: snooze(me),
+        challenge: FriendChallenge.fromJson(data['challenge']),
       );
     }
     return null;
@@ -217,6 +222,15 @@ class FirebaseFriendsRemote implements FriendsRemote {
               'day': snooze.day,
               'at': FieldValue.serverTimestamp(),
             },
+            'touched_at': FieldValue.serverTimestamp(),
+          })
+          .timeout(_patience);
+
+  @override
+  Future<void> setChallenge(String pair, FriendChallenge? challenge) =>
+      _pair(pair)
+          .update({
+            'challenge': challenge?.toJson() ?? FieldValue.delete(),
             'touched_at': FieldValue.serverTimestamp(),
           })
           .timeout(_patience);

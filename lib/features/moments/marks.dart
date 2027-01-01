@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/day.dart';
 import '../../core/store.dart';
+import '../challenges/challenge.dart';
 import '../sync/journal.dart';
 import '../sync/sync_remote.dart' show Mark;
 
@@ -43,6 +44,8 @@ class Marks {
 
   static const _day = 'day:', _round = 'round';
   static const _review = 'review', _ended = 'streak_end';
+  static const _challenge = 'challenge', _won = 'won:';
+  static const _title = 'title', _seenTitle = 'title:';
 
   /// The days marked as meaningful.
   late final Set<Day> meaningful = {
@@ -52,6 +55,23 @@ class Marks {
 
   /// The round going on, or the last one until it is put away.
   late final Round? round = Round._parse(_all[_round]);
+
+  /// The challenge going on, or the last one until it is put away.
+  late final Challenge? challenge = Challenge.parse(_all[_challenge]);
+
+  /// How many challenges were reached and put away.
+  late final int challengesWon = _all.keys
+      .where((key) => key.startsWith(_won))
+      .length;
+
+  /// The name of the title someone goes by.
+  String? get title => _all[_title];
+
+  /// The names of the titles they know they've earned.
+  late final Set<String> seenTitles = {
+    for (final key in _all.keys)
+      if (key.startsWith(_seenTitle)) key.substring(_seenTitle.length),
+  };
 
   /// The first day of the last week that was looked back on.
   late final Day? reviewed = Day.tryParse(_all[_review] ?? '');
@@ -84,11 +104,16 @@ class MarksController extends Notifier<Marks> {
     return _store.write(_key, jsonEncode(all));
   }
 
-  Future<void> _set(String key, String? value) async {
-    final all = {...state._all}..remove(key);
-    if (value != null) all[key] = value;
+  Future<void> _set(String key, String? value) => _setAll({key: value});
+
+  /// Sets marks, and removes those without a value.
+  Future<void> _setAll(Map<String, String?> marks) async {
+    final all = {...state._all};
+    marks.forEach((key, value) {
+      value == null ? all.remove(key) : all[key] = value;
+    });
     final saved = _save(all);
-    await _journal.record([SyncJournal.mark(key)]);
+    await _journal.record(marks.keys.map(SyncJournal.mark).toList());
     await saved;
   }
 
@@ -100,6 +125,23 @@ class MarksController extends Notifier<Marks> {
   Future<void> startRound(Day today, int length) =>
       _set(Marks._round, Round(today, length)._text);
   Future<void> endRound() => _set(Marks._round, null);
+  Future<void> startChallenge(Challenge challenge) =>
+      _set(Marks._challenge, challenge.text);
+
+  /// Puts the challenge away. It's kept on the list when it was [won].
+  Future<void> endChallenge({bool won = false}) {
+    final challenge = state.challenge;
+    return _setAll({
+      Marks._challenge: null,
+      if (won && challenge != null)
+        '${Marks._won}${challenge.start.key}:${state.challengesWon}':
+            challenge.text,
+    });
+  }
+
+  Future<void> setTitle(String? name) => _set(Marks._title, name);
+  Future<void> setSeenTitles(Iterable<String> names) =>
+      _setAll({for (final name in names) '${Marks._seenTitle}$name': 'yes'});
   Future<void> setReviewed(Day week) => _set(Marks._review, week.key);
   Future<void> closeStreak(Day last) => _set(Marks._ended, last.key);
 

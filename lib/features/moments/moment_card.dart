@@ -4,7 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../challenges/challenge.dart';
+import '../challenges/challenge_page.dart';
 import '../habits/habits_controller.dart';
+import '../titles/titles.dart';
+import '../titles/titles_page.dart';
 import 'marks.dart';
 import 'review_page.dart';
 import 'round_page.dart';
@@ -47,6 +51,16 @@ class MomentCard extends ConsumerWidget {
         onTap: () => RoundPage.open(context),
       );
     }
+    if (ref.watch(challengeStateProvider) case final state?
+        when !state.isOpen) {
+      return _Card(
+        title: state.isReached
+            ? 'You reached your goal'
+            : 'Your challenge is over',
+        note: '${state.title}. See how it went',
+        onTap: () => ChallengePage.open(context),
+      );
+    }
     final score = progress.score(week, week + 6);
     if (score > 0 && (marks.reviewed == null || marks.reviewed! < week)) {
       return _Card(
@@ -55,6 +69,18 @@ class MomentCard extends ConsumerWidget {
             '${count(score, 'habit')} done, '
             '${count(progress.perfectDays(week, week + 6), 'perfect day')}',
         onTap: () => ReviewPage.open(context, ref),
+      );
+    }
+    final titles = ref.watch(newTitlesProvider);
+    if (titles.isNotEmpty) {
+      return _Card(
+        title: titles.length == 1
+            ? 'New title: ${titles.single.title}'
+            : 'You earned ${titles.length} titles',
+        note: titles.length == 1
+            ? 'See what it took'
+            : 'Pick the one you go by',
+        onTap: () => TitlesPage.open(context, ref),
       );
     }
     return null;

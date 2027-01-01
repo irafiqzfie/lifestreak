@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../core/day.dart';
 import '../../core/progress.dart';
+import 'friend_challenge.dart';
 
 /// The name friends see, and the code they need to ask.
 typedef Profile = ({String name, String code});
@@ -18,6 +19,7 @@ class Friend {
     this.touched = '',
     this.snoozeFrom,
     this.snoozeTo,
+    this.challenge,
   });
 
   /// Their account.
@@ -34,6 +36,9 @@ class Friend {
   /// The last snooze they sent me, and the last one I sent them.
   final Snooze? snoozeFrom, snoozeTo;
 
+  /// The challenge between us, also while it waits for a yes.
+  final FriendChallenge? challenge;
+
   static String pairOf(String a, String b) =>
       a.compareTo(b) < 0 ? '${a}_$b' : '${b}_$a';
 
@@ -45,7 +50,8 @@ class Friend {
     'asked_by_me': askedByMe,
   };
 
-  /// Snoozes and changes are fetched again, so only the rest is kept.
+  /// Snoozes, challenges and changes are fetched again, so only the rest is
+  /// kept.
   static Friend fromJson(Map<String, dynamic> json) => Friend(
     id: json['id'] as String,
     pair: json['pair'] as String,
@@ -236,10 +242,11 @@ class Totals implements DayCounts {
     required this.streak,
     required this.best,
     required this.lastActive,
+    this.title = '',
   });
 
   /// Covers this year, and at least the last 90 days.
-  factory Totals.of(Progress progress, String name) {
+  factory Totals.of(Progress progress, String name, {String title = ''}) {
     final today = progress.today;
     final year = Day.of(today.year, 1, 1), quarter = today - 97;
     final from = year < quarter ? year : quarter;
@@ -255,10 +262,12 @@ class Totals implements DayCounts {
       streak: progress.dayStreak,
       best: progress.bestDayStreak,
       lastActive: lastActive,
+      title: title,
     );
   }
 
-  final String name;
+  /// The title they go by is empty without one.
+  final String name, title;
   final Day from;
   final List<int> done, total;
   final int streak, best;
@@ -268,6 +277,10 @@ class Totals implements DayCounts {
   int doneOn(Day day) => _at(done, day);
   @override
   int totalOn(Day day) => _at(total, day);
+
+  /// The last day these cover.
+  Day get to => from + (done.length - 1);
+
   int _at(List<int> list, Day day) {
     final i = day.number - from.number;
     return i < 0 || i >= list.length ? 0 : list[i];
@@ -301,6 +314,7 @@ class Totals implements DayCounts {
     'streak': streak,
     'best': best,
     'last_active': lastActive?.key ?? '',
+    if (title.isNotEmpty) 'title': title,
   };
 
   static Totals? fromJson(Map<dynamic, dynamic> json) {
@@ -326,6 +340,7 @@ class Totals implements DayCounts {
         streak: streak,
         best: best,
         lastActive: Day.tryParse(lastActive),
+        title: json['title'] is String ? json['title'] as String : '',
       );
     }
     return null;

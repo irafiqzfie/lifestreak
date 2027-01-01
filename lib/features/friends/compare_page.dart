@@ -9,10 +9,14 @@ import '../../core/widgets.dart';
 import '../habits/habit_form.dart';
 import '../habits/habits_controller.dart';
 import '../heatmap/ranges.dart';
+import '../pro/pro_controller.dart';
+import '../pro/pro_page.dart';
 import '../settings/settings_controller.dart';
 import '../streaks/week_page.dart';
+import '../titles/titles.dart';
 import 'attempts.dart';
 import 'avatar.dart';
+import 'challenge_friend_page.dart';
 import 'friend.dart';
 import 'friend_heat_page.dart';
 import 'friends_controller.dart';
@@ -58,6 +62,7 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
     final name = friends.nameOf(friend);
     final mine = Totals.of(ref.watch(progressProvider), 'You');
     final theirs = friends.totals[friend.id];
+    final worn = ref.watch(wornTitleProvider);
     final from = _range?.start(today) ?? today;
     final a = mine.score(from, today), b = theirs?.score(from, today) ?? 0;
     final year = HeatRange.year.start(today);
@@ -126,6 +131,13 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
           ),
       ],
     );
+    Widget title(String? text) => text == null || text.isEmpty
+        ? const Muted('None yet')
+        : Text(
+            text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          );
     Widget number(int n) => Text('$n', style: display(26, height: 1));
 
     return SubPage(
@@ -240,6 +252,8 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
               number(theirs?.perfectDays(year, today) ?? 0),
             ),
             row('Badges', _Badges(mine.best), _Badges(theirs?.best ?? 0)),
+            if (worn != null || (theirs?.title ?? '').isNotEmpty)
+              row('Title', title(worn?.title), title(theirs?.title)),
           ],
         ),
         const SizedBox(height: 14),
@@ -250,6 +264,12 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
             const SizedBox(width: 8),
             const Flexible(child: Muted('Habit names stay private')),
           ],
+        ),
+        const SizedBox(height: 18),
+        ChallengeWithFriend(
+          friend,
+          gate: (action) =>
+              ref.read(canAddFriendProvider) ? action() : ProPage.open(context),
         ),
         const SizedBox(height: 18),
         if (friends.mine.any((habit) => habit.pair == friend.pair))

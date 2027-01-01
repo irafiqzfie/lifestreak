@@ -7,6 +7,7 @@ import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../account/account_service.dart';
 import '../account/sign_in_page.dart';
+import '../export/export_section.dart';
 import '../friends/friends_controller.dart';
 import '../habits/habit_form.dart';
 import '../habits/habits_controller.dart';
@@ -185,6 +186,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           ),
         ],
         const _AccountSection(),
+        const ExportSection(),
         const SectionTitle('About'),
         Panel(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
