@@ -30,6 +30,9 @@ struct DayView {
   let day: Int
   let habits: [Picture.Habit]
   let picture: Picture?
+
+  /// See `Shelf.held`.
+  var held: [String: Bool] = [:]
   private let taps: [String: Bool]
   private let past: [Character]
 
@@ -39,6 +42,12 @@ struct DayView {
     self.taps = taps
     habits = picture?.habits ?? []
     past = Array(picture?.past ?? "")
+  }
+
+  func holding(_ held: [String: Bool]) -> DayView {
+    var view = self
+    view.held = held
+    return view
   }
 
   static func load(day: Int = today()) -> DayView {
@@ -61,6 +70,16 @@ struct DayView {
   func isDone(_ habit: Picture.Habit, on day: Int? = nil) -> Bool {
     let day = day ?? self.day
     return taps["\(day)|\(habit.id)"] ?? (day == picture?.day && habit.done)
+  }
+
+  /// The habits for a list with [room] for so many, in the app's order. When
+  /// they don't fit, the ones still to do come first.
+  func listed(_ room: Int) -> [Picture.Habit] {
+    if habits.count <= room { return habits }
+    let down = habits.filter { held[$0.id] ?? isDone($0) }.map(\.id)
+    return Array(
+      (habits.filter { !down.contains($0.id) } + habits.filter { down.contains($0.id) })
+        .prefix(room))
   }
 
   func isLocked(_ habit: Picture.Habit) -> Bool { day == picture?.day && habit.friends }

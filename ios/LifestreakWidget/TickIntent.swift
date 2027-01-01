@@ -19,6 +19,8 @@ struct TickIntent: AppIntent {
   }
 
   func perform() async throws -> some IntentResult {
+    let before = Shelf.held
+    Shelf.held = before.merging([habit: !done]) { first, _ in first }
     Shelf.taps["\(day)|\(habit)"] = done
     let view = DayView.load()
     if view.day == day { await Reminders.quiet(view.isPerfect) }

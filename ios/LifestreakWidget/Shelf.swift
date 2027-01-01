@@ -20,6 +20,18 @@ enum Shelf {
     set { store?.set(newValue, forKey: "taps") }
   }
 
+  /// Habits tapped just now, and whether they were done before. They keep
+  /// their place in the list for a moment, so nothing moves under a finger.
+  static var held: [String: Bool] {
+    get { Date() < heldUntil ? store?.dictionary(forKey: "held") as? [String: Bool] ?? [:] : [:] }
+    set {
+      store?.set(newValue, forKey: "held")
+      store?.set(Date().addingTimeInterval(4), forKey: "heldUntil")
+    }
+  }
+
+  static var heldUntil: Date { store?.object(forKey: "heldUntil") as? Date ?? .distantPast }
+
   /// Today's reminders, put aside once every habit is done.
   static var reminders: [Data]? {
     get { store?.array(forKey: "reminders") as? [Data] }

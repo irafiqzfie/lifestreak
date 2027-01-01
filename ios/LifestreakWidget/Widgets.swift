@@ -35,11 +35,17 @@ struct Provider: TimelineProvider {
     let midnights = (1...3).compactMap {
       calendar.date(byAdding: .day, value: $0, to: calendar.startOfDay(for: now))
     }
-    completion(
-      Timeline(
-        entries: ([now] + midnights).map {
-          Entry(date: $0, view: .load(day: DayView.today($0)))
-        }, policy: .atEnd))
+    var entries = ([now] + midnights).map {
+      Entry(date: $0, view: .load(day: DayView.today($0)))
+    }
+    let held = Shelf.held
+    if !held.isEmpty {
+      // First the list as it was, then the next habits move up.
+      entries.insert(Entry(date: Shelf.heldUntil, view: entries[0].view), at: 1)
+      entries[0] = Entry(date: now, view: entries[0].view.holding(held))
+      entries.sort { $0.date < $1.date }
+    }
+    completion(Timeline(entries: entries, policy: .atEnd))
   }
 }
 
@@ -183,17 +189,9 @@ struct HabitList: View {
   let look: Look
   let room: Int
 
-  /// All of them in the app's order. When they don't fit, the ones still to
-  /// do come first.
-  private var shown: [Picture.Habit] {
-    if view.habits.count <= room { return view.habits }
-    let open = view.habits.filter { !view.isDone($0) }
-    return Array((open + view.habits.filter { view.isDone($0) }).prefix(room))
-  }
-
   var body: some View {
     VStack(spacing: 0) {
-      ForEach(shown) { habit in
+      ForEach(view.listed(room)) { habit in
         let done = view.isDone(habit)
         if view.isLocked(habit) {
           // Opens the app, like the rest of the widget.
