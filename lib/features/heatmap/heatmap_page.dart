@@ -177,7 +177,12 @@ class _HeatCard extends ConsumerWidget {
                     color: p.inset,
                     shape: BoxShape.circle,
                   ),
-                  child: const LineIcon(Ico.swap, size: 20),
+                  child: _Dots(
+                    green
+                        ? [p.redToGreens[0], p.redToGreens[4], p.redToGreens[5]]
+                        : [p.greens[2], p.greens[4], p.greens[5]],
+                    edge: p.inset,
+                  ),
                 ),
               ),
             ],
@@ -186,6 +191,46 @@ class _HeatCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Three dots in the colours that a tap changes the heatmap to.
+class _Dots extends StatelessWidget {
+  const _Dots(this.colours, {required this.edge});
+  final List<Color> colours;
+
+  /// The button's own colour, which keeps the dots apart.
+  final Color edge;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 28,
+    child: Stack(
+      children: [
+        for (final (i, at) in const [
+          Alignment(0, -.9),
+          Alignment(-1, .8),
+          Alignment(1, .8),
+        ].indexed)
+          Align(
+            alignment: at,
+            child: AnimatedContainer(
+              duration: motion(context, Pace.move),
+              width: 15,
+              height: 15,
+              decoration: BoxDecoration(
+                color: colours[i],
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: edge,
+                  width: 1.5,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _DayLine extends ConsumerWidget {
