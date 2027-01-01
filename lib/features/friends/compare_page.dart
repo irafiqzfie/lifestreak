@@ -90,7 +90,6 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: Palette.ink,
                     ),
                   ),
                 ),
@@ -99,10 +98,7 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
             const SizedBox(height: 16),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Rolling.number(
-                score,
-                style: display(52, height: 1, color: Palette.ink),
-              ),
+              child: Rolling.number(score, style: display(52, height: 1)),
             ),
             const SizedBox(height: 14),
             _Weeks(
@@ -156,9 +152,7 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
           onPick: (range) => setState(() => _range = range),
         ),
         const SizedBox(height: 16),
-        // Heatmaps sit on white in both looks.
         Panel(
-          color: Colors.white,
           child: Column(
             children: [
               Row(
@@ -169,10 +163,10 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
                     Avatar(friends.profile?.name ?? 'You'),
                     a,
                     mine,
-                    greenRamp,
+                    p.greens,
                   ),
                   const SizedBox(width: 22),
-                  half(name, Avatar(name, id: friend.id), b, theirs, blueRamp),
+                  half(name, Avatar(name, id: friend.id), b, theirs, p.blues),
                 ],
               ),
               const SizedBox(height: 20),
@@ -222,7 +216,6 @@ class _ComparePageState extends ConsumerState<ComparePage> with Attempts {
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w700,
-                    color: Palette.ink,
                   ),
                 ),
               ),
@@ -422,5 +415,7 @@ class _WeeksPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WeeksPainter old) =>
-      old.of.totals != of.totals || old.of.today != of.today;
+      old.of.totals != of.totals ||
+      old.of.ramp != of.ramp ||
+      old.of.today != of.today;
 }

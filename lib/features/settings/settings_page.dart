@@ -139,9 +139,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              colours(HeatColours.green, 'Green', greenRamp),
+              colours(HeatColours.green, 'Green', p.greens),
               const SizedBox(width: 10),
-              colours(HeatColours.redToGreen, 'Red to green', redToGreenRamp),
+              colours(HeatColours.redToGreen, 'Red to green', p.redToGreens),
             ],
           ),
         ),

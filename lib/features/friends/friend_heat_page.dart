@@ -55,6 +55,7 @@ class _FriendHeatPageState extends ConsumerState<FriendHeatPage> {
         ],
       );
     }
+    final p = Palette.of(context);
     final today = ref.watch(todayProvider);
     final mine = ref.watch(progressProvider);
     final name = friends.nameOf(friend);
@@ -113,14 +114,13 @@ class _FriendHeatPageState extends ConsumerState<FriendHeatPage> {
         ),
         const SizedBox(height: 14),
         Panel(
-          color: Colors.white,
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
           child: HeatBlocks(
             range: _range,
             today: today,
             counts: _mine ? mine : theirs,
             describe: (day) => describe(_mine ? mine : theirs, day),
-            ramp: _mine ? greenRamp : blueRamp,
+            ramp: _mine ? p.greens : p.blues,
             selected: selected,
             sunday: ref.watch(
               settingsProvider.select((s) => s.weekStartsSunday),

@@ -16,7 +16,7 @@ Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` ma
 
 - **First steps:** a new person picks up to three habits, tries a tap that doesn't count, and can choose a reminder time. Nothing is saved until the last step. Signing in skips it.
 - **Today:** one tap marks a habit done, a second tap undoes it. Hold a habit to edit it.
-- **Heatmap:** last 90 days, week, month, quarter and year, in green or red to green. Pick a past day and use the pen to correct it.
+- **Heatmap:** last 90 days, week, month, quarter and year, in green or red to green, with a button on the card to swap. Pick a past day and use the pen to correct it.
 - **Streaks:** per habit and per day, with bronze, silver and gold at 7, 30 and 100 days.
 - **Rewards:** a full-screen moment once a day when every habit is done, a perfect week after seven of those, and a card on the day a streak badge is earned.
 - **Daily message:** one short line on Today after the first tick, the same all day.

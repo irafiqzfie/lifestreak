@@ -26,14 +26,17 @@ final widgetPictureProvider = Provider<String>((ref) {
   final progress = ref.watch(progressProvider);
   final settings = ref.watch(settingsProvider);
   final friends = ref.watch(friendsProvider);
-  final ramp = settings.colours == HeatColours.green
-      ? greenRamp
-      : redToGreenRamp;
+  List<int> ramp(Palette p) => [
+    for (final colour
+        in settings.colours == HeatColours.green ? p.greens : p.redToGreens)
+      colour.toARGB32() & 0xFFFFFF,
+  ];
   return jsonEncode({
     'day': today.number,
     'theme': settings.theme.name,
     'sunday': settings.weekStartsSunday,
-    'ramp': [for (final colour in ramp) colour.toARGB32() & 0xFFFFFF],
+    'ramp': ramp(Palette.light),
+    'darkRamp': ramp(Palette.dark),
     // The streak up to yesterday. The widget adds today itself.
     'before': progress.dayStreak - (progress.doneOn(today) > 0 ? 1 : 0),
     'past': [

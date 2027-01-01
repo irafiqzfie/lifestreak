@@ -8,6 +8,7 @@ struct Look {
   /// True when the phone paints all widgets in one colour of its own. Only
   /// see-through and solid can be told apart then.
   var oneColour = false
+  var isDark = false
 
   static let green = Color(hex: 0x22CC6B)
   static let ink = Color(hex: 0x14181A)
@@ -18,10 +19,17 @@ struct Look {
   // Lighter greys than in the app, as iOS brightens a dark widget's ground.
   static let dark = Look(
     ground: Color(hex: 0x3A4045), text: .white, muted: Color(hex: 0xC3C9CD),
-    ring: Color(hex: 0xA3ABB0), idle: Color(hex: 0x747D83), idleInk: Color(hex: 0xC3C9CD))
+    ring: Color(hex: 0xA3ABB0), idle: Color(hex: 0x747D83), idleInk: Color(hex: 0xC3C9CD),
+    isDark: true)
   static let plain = Look(
     ground: .clear, text: .white, muted: .white.opacity(0.7), ring: .white.opacity(0.6),
     idle: .white.opacity(0.25), idleInk: .white, oneColour: true)
+
+  /// The heatmap's shades and its square for a day without habits.
+  func ramp(_ picture: Picture?) -> [Int]? {
+    isDark ? picture?.darkRamp ?? picture?.ramp : picture?.ramp
+  }
+  var blankDay: Color { Color(hex: isDark ? 0x343A3E : 0xF4F6F4) }
 
   static func of(_ picture: Picture?, _ scheme: ColorScheme, _ mode: WidgetRenderingMode) -> Look {
     if mode != .fullColor { return plain }
