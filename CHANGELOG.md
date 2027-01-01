@@ -13,6 +13,7 @@
 - Lifestreak Pro: 3 habits and 1 reminder are free, a yearly plan lifts the limits
 - Small movements and touches, one for each kind of action, on every page
 - Statistics, challenges alone or with a friend, titles, and exporting to a spreadsheet
+- Home Screen widgets for iPhone: Today, with habits to tick, and Heatmap
 - Privacy Policy and Terms rewritten to match the app
 - Help page, Privacy Policy and Terms as web pages
 - Made for iPhone; on an iPad it opens as an iPhone app
