@@ -39,7 +39,7 @@ struct Provider: TimelineProvider {
       Entry(date: $0, view: .load(day: DayView.today($0)))
     }
     let held = Shelf.held
-    if !held.isEmpty {
+    if !held.isEmpty, Shelf.heldUntil < midnights[0] {
       // First the list as it was, then the next habits move up.
       entries.insert(Entry(date: Shelf.heldUntil, view: entries[0].view), at: 1)
       entries[0] = Entry(date: now, view: entries[0].view.holding(held))
