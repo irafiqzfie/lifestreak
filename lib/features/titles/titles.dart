@@ -7,19 +7,24 @@ import '../habits/habits_controller.dart';
 import '../moments/marks.dart';
 
 /// Names someone earns by what they keep doing. The first ones go with the
-/// icon of a habit. The names in code are saved, so they can't change.
+/// icons of habits. The names in code are saved, so they can't change.
 enum LifeTitle {
-  water('Water Keeper', Ico.drop, 30, icon: 'drop'),
-  reader('Reader', Ico.book, 30, icon: 'book'),
-  athlete('Athlete', Ico.run, 30, icon: 'run'),
-  calm('Calm Mind', Ico.leaf, 30, icon: 'leaf'),
-  writer('Writer', Ico.pen, 30, icon: 'pen'),
-  sleeper('Good Sleeper', Ico.moon, 30, icon: 'moon'),
-  walker('Walker', Ico.walk, 30, icon: 'walk'),
-  cook('Home Cook', Ico.pot, 30, icon: 'pot'),
-  early('Early Bird', Ico.sun, 30, icon: 'sun'),
-  health('Health Keeper', Ico.heart, 30, icon: 'heart'),
-  energy('Live Wire', Ico.flame, 30, icon: 'flame'),
+  water('Water Keeper', Ico.drop, 30, icons: {'drop'}),
+  reader('Reader', Ico.book, 30, icons: {'book'}),
+  athlete(
+    'Athlete',
+    Ico.run,
+    30,
+    icons: {'run', 'weights', 'bike', 'swim', 'football'},
+  ),
+  calm('Calm Mind', Ico.leaf, 30, icons: {'leaf', 'yoga', 'breathe'}),
+  writer('Writer', Ico.pen, 30, icons: {'pen'}),
+  sleeper('Good Sleeper', Ico.moon, 30, icons: {'moon'}),
+  walker('Walker', Ico.walk, 30, icons: {'walk'}),
+  cook('Home Cook', Ico.pot, 30, icons: {'pot'}),
+  early('Early Bird', Ico.sun, 30, icons: {'sun'}),
+  health('Health Keeper', Ico.heart, 30, icons: {'heart'}),
+  energy('Live Wire', Ico.flame, 30, icons: {'flame'}),
   allRounder('All-Rounder', Ico.star, 10),
   comeback('Comeback', Ico.sun, 7),
   steady('Steady One', Ico.today, 30),
@@ -27,15 +32,15 @@ enum LifeTitle {
   challenger('Challenger', Ico.flag, 3),
   teamPlayer('Team Player', Ico.people, 30);
 
-  const LifeTitle(this.title, this.picture, this.need, {this.icon});
+  const LifeTitle(this.title, this.picture, this.need, {this.icons = const {}});
   final String title;
   final Ico picture;
 
   /// How much it takes.
   final int need;
 
-  /// The habit icon it goes with.
-  final String? icon;
+  /// The habit icons it goes with.
+  final Set<String> icons;
 
   /// What it takes, with the habit's own name where there is one.
   String how(String? habit) => switch (this) {
@@ -123,7 +128,7 @@ final titlesProvider = Provider<List<TitleState>>((ref) {
         },
         _ => switch (most([
           for (final h in state.habits)
-            if (h.icon == title.icon) (h.id, h.name),
+            if (title.icons.contains(h.icon)) (h.id, h.name),
         ])) {
           (_, null) => null,
           (final days, final name) => TitleState(title, days, name),

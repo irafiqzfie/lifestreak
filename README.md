@@ -86,6 +86,10 @@ LIFESTREAK_ID = your.own.name
 DEVELOPMENT_TEAM = YOURTEAMID
 ```
 
+## Habit icons
+
+`habitIcons` in `lib/core/icons.dart` lists the 48 icons a habit can have. Most come from [Tabler Icons](https://tabler.io/icons) (MIT licence). Their names are saved with habits, so they must stay. A version of the app that doesn't know an icon shows a star.
+
 ## The icon
 
 `design/icon-light.svg` is the source, with dark and tinted versions for iPhone beside it. The images made from it are in `ios/Runner/Assets.xcassets`, `android/app/src/main/res` and `web`.

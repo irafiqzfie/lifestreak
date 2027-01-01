@@ -33,6 +33,7 @@ flutter:
     - assets/fonts/OFL-Archivo.txt
     - assets/fonts/OFL-HankenGrotesk.txt
     - assets/licences/apple-logo.txt
+    - assets/licences/tabler-icons.txt
   fonts:
     - family: Archivo
       fonts:

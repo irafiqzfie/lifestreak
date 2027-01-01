@@ -41,6 +41,9 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks([
       'sign_in_with_apple',
     ], await rootBundle.loadString('assets/licences/apple-logo.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Tabler Icons',
+    ], await rootBundle.loadString('assets/licences/tabler-icons.txt'));
   });
   final store = await Store.open();
   // The preview can't reach the outside world, so it leaves accounts out.

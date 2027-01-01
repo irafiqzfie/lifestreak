@@ -203,6 +203,42 @@ void main() {
     expect(icons.map((i) => i.icon), containsAll([Ico.star, Ico.drop]));
   });
 
+  testWidgets('more icons unfold, and a picked one stays in sight', (
+    tester,
+  ) async {
+    final store = MemoryStore({'habit_list': oldList, 'welcomed': true});
+    await open(tester, store);
+    await tester.longPress(find.text('Read'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Music icon'), findsNothing);
+    await tester.ensureVisible(find.text('More icons'));
+    await tester.tap(find.text('More icons'));
+    await tester.pumpAndSettle();
+    expect(find.text('More icons'), findsNothing);
+    await tester.ensureVisible(find.bySemanticsLabel('Music icon'));
+    await tester.tap(find.bySemanticsLabel('Music icon'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final icons = tester.widgetList<LineIcon>(find.byType(LineIcon));
+    expect(icons.map((i) => i.icon), contains(Ico.music));
+
+    await tester.longPress(find.text('Read'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Music icon'), findsOne);
+  });
+
+  test('every icon can be drawn and fits its square', () {
+    for (final MapEntry(:key, value: (icon, _)) in habitIcons.entries) {
+      final box = icon.path.getBounds();
+      expect(box.isEmpty, isFalse, reason: key);
+      expect(box.left >= 1 && box.top >= 1, isTrue, reason: key);
+      expect(box.right <= 23 && box.bottom <= 23, isTrue, reason: key);
+    }
+    expect(habitIcons.values.map((v) => v.$2).toSet().length, 48);
+  });
+
   testWidgets('a damaged list does not stop the app opening', (tester) async {
     await open(tester, MemoryStore({'habit_list': '{{', 'welcomed': true}));
     expect(find.text('Pick a first habit'), findsOne);
