@@ -79,11 +79,14 @@ class _HabitTileState extends ConsumerState<HabitTile> {
     final friend = friends.friendOf(habit);
     final mine = habit.doneBy(friends.me!, widget.day);
     final theirs = friend != null && habit.doneBy(friend.id, widget.day);
-    if (theirs && !mine) return 'Done by $partner, counts for both';
+    final apart = habit.isApart(widget.day);
+    if (theirs && !mine && !apart) return 'Done by $partner, counts for both';
     if (widget.streak case final streak?) {
       final today = widget.day == ref.watch(todayProvider);
       return !widget.done && today && friends.isSnoozed(habit, widget.day)
           ? '$partner sent a reminder'
+          : theirs && !mine
+          ? 'Done by $partner, your turn'
           : streak == 0
           ? 'Start a streak with $partner'
           : '${count(streak, 'day')} with $partner';
@@ -92,9 +95,13 @@ class _HabitTileState extends ConsumerState<HabitTile> {
       return '$partner hasn’t joined yet';
     }
     return theirs
-        ? 'Done by $partner and you'
+        ? mine
+              ? 'Done by $partner and you'
+              : 'Done by $partner, not by you'
         : mine
-        ? 'Done by you, counts for both'
+        ? apart
+              ? 'Done by you, not by $partner'
+              : 'Done by you, counts for both'
         : 'Not done yet';
   }
 

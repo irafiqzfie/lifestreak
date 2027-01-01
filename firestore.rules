@@ -213,7 +213,9 @@ service cloud.firestore {
         function isShared() {
           let shared = request.resource.data;
           return shared.keys().hasOnly(['id', 'name', 'icon', 'made_by',
-              'joined', 'left_by', 'changed_at'])
+              'joined', 'left_by', 'changed_at', 'switched'])
+            && shared.get('switched', []) is list
+            && shared.get('switched', []).size() <= 500
             && shared.id is string && shared.id.size() <= 200
             && shared.name is string && shared.name.size() <= 500
             && shared.icon is string && shared.icon.size() <= 100

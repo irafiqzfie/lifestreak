@@ -54,11 +54,14 @@ final widgetPictureProvider = Provider<String>((ref) {
           'days': habit.plan.isPaused ? 0 : habit.plan.days,
           // A friend's tick can't be taken back without asking, which only
           // the app can do.
-          'friends':
-              friends.shared[habit.id]?.ticks[today]?.entries.any(
-                (tick) => tick.key != friends.me && tick.value.done,
-              ) ??
-              false,
+          'friends': switch (friends.shared[habit.id]) {
+            final shared? when !shared.isApart(today) =>
+              shared.ticks[today]?.entries.any(
+                    (tick) => tick.key != friends.me && tick.value.done,
+                  ) ??
+                  false,
+            _ => false,
+          },
         },
     ],
   });

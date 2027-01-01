@@ -278,12 +278,13 @@ class FriendsController extends Notifier<FriendsState> {
       '_${Random().nextInt(1 << 30)}';
 
   /// Offers [friend] a new habit, and gives back its id. It counts on [days]
-  /// for me; the friend picks their own.
+  /// for me; the friend picks their own. With [apart] we each tick our own.
   Future<String> share(
     Friend friend, {
     required String name,
     required String icon,
     int days = HabitPlan.all,
+    bool apart = false,
   }) async {
     final id = _newId();
     final plan = ref
@@ -298,11 +299,17 @@ class FriendsController extends Notifier<FriendsState> {
         madeBy: state.me!,
         joined: {state.me!: ref.read(todayProvider)},
         changedAt: _now,
+        switched: _from(ref.read(todayProvider), apart: apart),
       ),
     );
     await plan;
     return id;
   }
+
+  /// Starts a day early, as it may still be yesterday where the friend is.
+  static List<Day> _from(Day start, {required bool apart}) => [
+    if (apart) start - 1,
+  ];
 
   /// Shares a habit of my own from now on, with the days it was done. It keeps
   /// its streak, and comes back to me if the friend says no. Gives back its
@@ -312,11 +319,13 @@ class FriendsController extends Notifier<FriendsState> {
     Habit habit, {
     required String name,
     required String icon,
+    bool apart = false,
   }) async {
     final days = ref.read(habitsProvider).logs[habit.id] ?? const <Day>{};
     final at = _now;
     // A new id, as the account never takes a deleted one back.
     final id = _newId();
+    final start = days.fold(habit.created, (a, b) => a < b ? a : b);
     final moved = ref.read(marksProvider.notifier).replaceHabit(habit.id, id);
     await _change(
       SharedHabit(
@@ -325,8 +334,9 @@ class FriendsController extends Notifier<FriendsState> {
         name: name.trim(),
         icon: icon,
         madeBy: state.me!,
-        joined: {state.me!: days.fold(habit.created, (a, b) => a < b ? a : b)},
+        joined: {state.me!: start},
         changedAt: at,
+        switched: _from(start, apart: apart),
         ticks: {
           for (final day in days) day: {state.me!: (done: true, at: at)},
         },
@@ -348,14 +358,23 @@ class FriendsController extends Notifier<FriendsState> {
     );
   }
 
-  Future<void> edit(String id, {required String name, required String icon}) =>
-      _change(
-        state.shared[id]!.copyWith(
-          name: name.trim(),
-          icon: icon,
-          changedAt: _now,
-        ),
-      );
+  /// With [apart] given, we each tick our own from today on, or one tick counts
+  /// for both again.
+  Future<void> edit(
+    String id, {
+    required String name,
+    required String icon,
+    bool? apart,
+  }) {
+    final habit = state.shared[id]!;
+    final Day today = ref.read(todayProvider);
+    final counted = apart == null || apart == habit.isApart(today)
+        ? habit
+        : habit.switchedOn(today);
+    return _change(
+      counted.copyWith(name: name.trim(), icon: icon, changedAt: _now),
+    );
+  }
 
   /// Stops sharing, or says no to a habit someone offered. The friend keeps
   /// it, with its history, as a habit of their own.
@@ -373,7 +392,8 @@ class FriendsController extends Notifier<FriendsState> {
   /// Whether undoing [day] would also undo the friend's own tick.
   bool needsAsking(String id, Day day) {
     final habit = state.shared[id]!;
-    return habit.doneBy(state.me!, day) &&
+    return !habit.isApart(day) &&
+        habit.doneBy(state.me!, day) &&
         (habit.ticks[day]?.entries.any(
               (e) => e.key != state.me && e.value.done,
             ) ??
@@ -381,10 +401,10 @@ class FriendsController extends Notifier<FriendsState> {
   }
 
   /// Ticks for me, or takes my tick back. Where both ticked, taking it back
-  /// does so for both.
+  /// does so for both, unless we each tick our own.
   Future<void> toggle(String id, Day day) {
     final habit = state.shared[id]!, at = _now;
-    final undo = habit.doneBy(state.me!, day);
+    final undo = habit.doneBy(state.me!, day), apart = habit.isApart(day);
     return _change(
       habit.copyWith(
         ticks: {
@@ -392,7 +412,9 @@ class FriendsController extends Notifier<FriendsState> {
           day: {
             for (final MapEntry(key: person, value: tick)
                 in (habit.ticks[day] ?? const <String, Tick>{}).entries)
-              person: undo && tick.done ? (done: false, at: at) : tick,
+              person: undo && !apart && tick.done
+                  ? (done: false, at: at)
+                  : tick,
             state.me!: (done: !undo, at: at),
           },
         },

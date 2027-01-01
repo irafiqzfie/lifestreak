@@ -125,8 +125,8 @@ class PretendFriends implements FriendsRemote {
     };
     final pair = Friend.pairOf('you', 'nadia');
     for (final (id, name, icon, joined, today) in const [
-      ('shared_1', 'Stretch before bed', 'moon', true, true),
-      ('shared_2', 'Tidy for 10 minutes', 'star', true, false),
+      ('shared_1', 'Stretch before bed', 'moon', true, false),
+      ('shared_2', 'Tidy for 10 minutes', 'star', true, true),
       ('shared_3', 'Sunday call', 'heart', false, false),
     ]) {
       _shared[id] = SharedHabit(
@@ -137,6 +137,8 @@ class PretendFriends implements FriendsRemote {
         madeBy: 'nadia',
         joined: {'nadia': _today - 27, if (joined) 'you': _today - 27},
         changedAt: '1',
+        // One where each ticks their own.
+        switched: [if (id == 'shared_2') _today - 27],
         ticks: joined ? ticks(27, today: today) : const {},
       );
     }

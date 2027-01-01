@@ -170,7 +170,9 @@ class _FriendsPageState extends ConsumerState<FriendsPage> with Attempts {
                   avatar: Avatar(friends.nameOf(friend), id: friend.id),
                   title:
                       '${friends.nameOf(friend)} wants to share ${habit.name}',
-                  text: 'It joins your list, and counts for you both.',
+                  text: habit.isApart(today)
+                      ? 'It joins your list, and you each tick your own.'
+                      : 'It joins your list, and counts for you both.',
                   yes: 'Join',
                   onYes: () => _needsPro(() => notify.join(habit.id)),
                   onNo: () => notify.leave(habit.id),
@@ -455,19 +457,26 @@ class _Lane extends StatelessWidget {
   }
 }
 
-/// How many days in a row a friend and I did something together.
+/// How many days in a row a friend and I did something together. Where we each
+/// tick our own, that takes both of us.
 int daysTogether(FriendsState friends, Friend friend, WidgetRef ref) {
-  final ids = {
+  final together = {
     for (final habit in friends.mine)
-      if (habit.pair == friend.pair) habit.id,
+      if (habit.pair == friend.pair)
+        habit.id: {
+          for (final day in habit.daysFor(friends.me!))
+            if (!habit.isApart(day) || habit.doneBy(friend.id, day)) day,
+        },
   };
-  final all = ref.watch(allHabitsProvider);
-  return all
-      .progress(
-        ref.watch(todayProvider),
-        all.habits.where((habit) => ids.contains(habit.id)),
-      )
-      .dayStreak;
+  final habits = ref
+      .watch(allHabitsProvider)
+      .habits
+      .where((habit) => together.containsKey(habit.id))
+      .toList();
+  return HabitsState(
+    habits: habits,
+    logs: together,
+  ).progress(ref.watch(todayProvider)).dayStreak;
 }
 
 class _SharedCard extends ConsumerWidget {
@@ -512,30 +521,13 @@ class _SharedCard extends ConsumerWidget {
           const SizedBox(height: 10),
           for (final habit in friends.mine)
             if (habit.pair == friend.pair)
-              Semantics(
-                container: true,
-                label:
-                    '${habit.name}, ${habit.isDone(today) ? 'done' : 'not done'} today',
-                excludeSemantics: true,
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 52),
-                  child: Row(
-                    children: [
-                      LineIcon(habitIcon(habit.icon), size: 23),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          habit.name,
-                          style: const TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      TickCircle(done: habit.isDone(today), size: 34),
-                    ],
-                  ),
-                ),
+              _SharedRow(
+                habit,
+                mine: habit.countsFor(friends.me!, today),
+                // Only where it can differ from mine.
+                friend: habit.isApart(today) ? friend : null,
+                name: name,
+                theirs: habit.countsFor(friend.id, today),
               ),
           const SizedBox(height: 12),
           SmallButton(
@@ -544,6 +536,63 @@ class _SharedCard extends ConsumerWidget {
             onTap: () => TogetherPage.open(context, friend.id),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// One shared habit today. Where we each tick our own, [friend] is given, and
+/// their face is bright once they did it.
+class _SharedRow extends StatelessWidget {
+  const _SharedRow(
+    this.habit, {
+    required this.mine,
+    required this.friend,
+    required this.name,
+    required this.theirs,
+  });
+  final SharedHabit habit;
+  final bool mine, theirs;
+  final Friend? friend;
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    String said(bool done) => done ? 'done' : 'not done';
+    return Semantics(
+      container: true,
+      label: friend == null
+          ? '${habit.name}, ${said(mine)} today'
+          : '${habit.name} today. You: ${said(mine)}. '
+                '$name: ${said(theirs)}',
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52),
+        child: Row(
+          children: [
+            LineIcon(habitIcon(habit.icon), size: 23),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                habit.name,
+                style: const TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (friend case final friend?) ...[
+              const SizedBox(width: 8),
+              AnimatedOpacity(
+                opacity: theirs ? 1 : .35,
+                duration: motion(context, Pace.move),
+                child: Avatar(name, id: friend.id, size: 34),
+              ),
+              const SizedBox(width: 8),
+            ],
+            TickCircle(done: mine, size: 34),
+          ],
+        ),
       ),
     );
   }

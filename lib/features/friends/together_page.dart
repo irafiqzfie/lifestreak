@@ -61,7 +61,7 @@ class _TogetherPageState extends ConsumerState<TogetherPage> with Attempts {
     final all = ref.watch(allHabitsProvider);
     // Only habits the friend takes part in, and hasn't done.
     final open = shared.where(
-      (h) => !h.isDone(today) && h.joined.containsKey(friend.id),
+      (h) => !h.countsFor(friend.id, today) && h.joined.containsKey(friend.id),
     );
     final snoozed = friend.snoozeTo?.day == today.key;
 
