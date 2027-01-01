@@ -26,14 +26,17 @@ final widgetPictureProvider = Provider<String>((ref) {
   final progress = ref.watch(progressProvider);
   final settings = ref.watch(settingsProvider);
   final friends = ref.watch(friendsProvider);
-  final ramp = settings.colours == HeatColours.green
-      ? greenRamp
-      : redToGreenRamp;
+  List<int> ramp(Palette p) => [
+    for (final colour
+        in settings.colours == HeatColours.green ? p.greens : p.redToGreens)
+      colour.toARGB32() & 0xFFFFFF,
+  ];
   return jsonEncode({
     'day': today.number,
     'theme': settings.theme.name,
     'sunday': settings.weekStartsSunday,
-    'ramp': [for (final colour in ramp) colour.toARGB32() & 0xFFFFFF],
+    'ramp': ramp(Palette.light),
+    'darkRamp': ramp(Palette.dark),
     // The streak up to yesterday. The widget adds today itself.
     'before': progress.dayStreak - (progress.doneOn(today) > 0 ? 1 : 0),
     'past': [
@@ -47,6 +50,8 @@ final widgetPictureProvider = Provider<String>((ref) {
           'name': habit.name,
           'icon': _outline(habitIcon(habit.icon)),
           'done': state.isDone(habit.id, today),
+          // The days it counts on, as in `HabitPlan`.
+          'days': habit.plan.isPaused ? 0 : habit.plan.days,
           // A friend's tick can't be taken back without asking, which only
           // the app can do.
           'friends':
@@ -59,7 +64,8 @@ final widgetPictureProvider = Provider<String>((ref) {
   });
 });
 
-/// One character for each day: its shade, or a dot before the first habit.
+/// One character for each day: its shade, or a dot before the first habit
+/// and on rest days.
 String _shade(Progress progress, Day day) {
   final total = progress.totalOn(day);
   return total == 0 ? '.' : '${shadeFor(progress.doneOn(day), total)}';

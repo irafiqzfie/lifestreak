@@ -91,7 +91,7 @@ struct TodayView: View {
       if view.habits.isEmpty {
         VStack(spacing: 10) {
           Dial(view: view, look: look).frame(maxWidth: 130)
-          Text("Add your first habit").font(.words(14)).foregroundStyle(look.text)
+          Text(view.isRest ? "Rest day" : "Add your first habit").font(.words(14)).foregroundStyle(look.text)
         }
       } else {
         switch family {
@@ -265,11 +265,11 @@ struct HeatmapWidget: Widget {
 
 struct HeatmapView: View {
   let view: DayView
+  @Environment(\.colorScheme) private var scheme
   @Environment(\.widgetRenderingMode) private var mode
 
   var body: some View {
-    // Always on white, as in the app, so its colours are fixed.
-    let look = mode == .fullColor ? Look.light : Look.plain
+    let look = Look.of(view.picture, scheme, mode)
     VStack(alignment: .leading, spacing: 8) {
       StreakLine(days: view.streak, look: look)
       Canvas { canvas, size in
@@ -299,8 +299,8 @@ struct HeatmapView: View {
 
   private func colour(_ shade: Int?, _ look: Look) -> Color {
     if look.oneColour { return .white.opacity(shade.map { 0.18 + 0.82 * Double($0) / 6 } ?? 0.08) }
-    guard let shade, let ramp = view.picture?.ramp, shade < ramp.count else {
-      return Color(hex: 0xF4F6F4)
+    guard let shade, let ramp = look.ramp(view.picture), shade < ramp.count else {
+      return look.blankDay
     }
     return Color(hex: ramp[shade])
   }

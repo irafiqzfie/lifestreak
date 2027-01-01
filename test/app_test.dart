@@ -6,6 +6,7 @@ import 'package:lifestreak/core/clock.dart';
 import 'package:lifestreak/core/day.dart';
 import 'package:lifestreak/core/icons.dart';
 import 'package:lifestreak/core/store.dart';
+import 'package:lifestreak/core/theme.dart';
 import 'package:lifestreak/features/account/account_service.dart';
 import 'package:lifestreak/features/habits/earlier_icons.dart';
 import 'package:lifestreak/features/heatmap/heat_grid.dart';
@@ -72,11 +73,12 @@ class FakeAccounts implements AccountService {
 
 class FakeReminders implements ReminderService {
   bool allowed = true;
-  var times = <DateTime>[];
+  var all = <Reminder>[];
+  List<DateTime> get times => [for (final reminder in all) reminder.at];
   @override
   Future<bool> allow() async => allowed;
   @override
-  Future<void> schedule(List<DateTime> times) async => this.times = times;
+  Future<void> schedule(List<Reminder> reminders) async => all = reminders;
 }
 
 class FakeShop implements Shop {
@@ -269,6 +271,34 @@ void main() {
     }
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.dark);
+  });
+
+  testWidgets('the heatmap follows the look, and a button swaps its colours', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      MemoryStore({'habit_list': oldList, 'theme_mode': 'Dark'}),
+    );
+    await tester.tap(label('Heatmap'));
+    await tester.pumpAndSettle();
+    HeatGrid grid() => tester.widget(find.byType(HeatGrid));
+    expect(grid().ramp, Palette.dark.greens);
+    final card = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.byType(HeatBlocks),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect((card.decoration! as BoxDecoration).color, Palette.dark.surface);
+    await tester.tap(label('Use red to green').hitTestable());
+    await tester.pumpAndSettle();
+    expect(grid().ramp, Palette.dark.redToGreens);
+    await tester.tap(label('Use green').hitTestable());
+    await tester.pumpAndSettle();
+    expect(grid().ramp, Palette.dark.greens);
   });
 
   testWidgets('erasing everything returns to the welcome screen', (

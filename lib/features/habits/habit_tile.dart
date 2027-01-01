@@ -17,6 +17,7 @@ class HabitTile extends ConsumerStatefulWidget {
     required this.day,
     required this.done,
     this.streak,
+    this.resting,
     this.onChanged,
     this.onEdit,
   });
@@ -26,6 +27,9 @@ class HabitTile extends ConsumerStatefulWidget {
 
   /// Left out where who did it matters more.
   final int? streak;
+
+  /// What to say instead while the habit rests, such as "Next on Monday".
+  final String? resting;
   final VoidCallback? onChanged, onEdit;
 
   @override
@@ -61,6 +65,7 @@ class _HabitTileState extends ConsumerState<HabitTile> {
   /// The line below the name.
   String? _note() {
     final Habit(:id, :partner) = widget.habit;
+    if (!widget.done && widget.resting != null) return widget.resting;
     if (partner == null) {
       return switch (widget.streak) {
         null => null,

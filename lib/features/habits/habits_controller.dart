@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
 import '../../core/day.dart';
+import '../../core/plan.dart';
 import '../../core/progress.dart';
 import '../../core/store.dart';
 import '../friends/friends_controller.dart';
@@ -24,6 +25,19 @@ class HabitsState {
   final Map<String, Set<Day>> logs;
 
   bool isDone(String id, Day day) => logs[id]?.contains(day) ?? false;
+
+  /// Whether [habit] belongs on [day]'s list: it counts then, or it was done
+  /// all the same.
+  bool isOn(Habit habit, Day day) =>
+      habit.plan.counts(day) || isDone(habit.id, day);
+
+  /// The scores and streaks of all habits, or only [some].
+  Progress progress(Day today, [Iterable<Habit>? some]) => Progress(
+    today: today,
+    logs: logs,
+    created: {for (final habit in some ?? habits) habit.id: habit.created},
+    plans: {for (final habit in some ?? habits) habit.id: habit.plan},
+  );
 }
 
 /// Keeps habits and their history, saving every change to the device.
@@ -102,11 +116,18 @@ class HabitsController extends Notifier<HabitsState> {
     return done ? _store.write(key, true) : _store.remove(key);
   }
 
-  Future<void> add({required String name, required String icon}) =>
-      addAll([(name, icon)]);
+  /// Adds a habit that counts on [days], and gives back its id.
+  Future<String> add({
+    required String name,
+    required String icon,
+    int days = HabitPlan.all,
+  }) async => (await addAll([(name, icon)], days: days)).single;
 
-  /// Adds a habit for each name and icon.
-  Future<void> addAll(List<(String, String)> habits) async {
+  /// Adds a habit for each name and icon, and gives back their ids.
+  Future<List<String>> addAll(
+    List<(String, String)> habits, {
+    int days = HabitPlan.all,
+  }) async {
     final id = ref.read(nowProvider)().microsecondsSinceEpoch;
     final added = [
       for (final (i, (name, icon)) in habits.indexed)
@@ -117,11 +138,18 @@ class HabitsController extends Notifier<HabitsState> {
           created: ref.read(todayProvider),
         ),
     ];
+    // Without waiting, so the habits never show up without their days.
+    final plans = [
+      for (final habit in added)
+        ref.read(marksProvider.notifier).setPlan(habit.id, HabitPlan.of(days)),
+    ];
     state = HabitsState(habits: [...state.habits, ...added], logs: state.logs);
     await _journal.record([
       for (final habit in added) SyncJournal.habit(habit.id),
     ]);
     await _saveList();
+    await Future.wait(plans);
+    return [for (final habit in added) habit.id];
   }
 
   Future<void> edit(
@@ -146,6 +174,7 @@ class HabitsController extends Notifier<HabitsState> {
   Future<void> delete(String id) async {
     await _journal.record([SyncJournal.habit(id)]);
     await _drop(id);
+    await ref.read(marksProvider.notifier).forgetHabit(id);
   }
 
   /// Takes in a habit that was shared until now, with its history.
@@ -305,24 +334,35 @@ final habitsProvider = NotifierProvider<HabitsController, HabitsState>(
   HabitsController.new,
 );
 
-/// My own habits, followed by the ones I share with friends.
+/// My own habits and the ones I share with friends, in the order I put them
+/// in. New ones come last. Includes paused ones.
 final allHabitsProvider = Provider<HabitsState>((ref) {
   final own = ref.watch(habitsProvider);
   final friends = ref.watch(friendsProvider);
+  final marks = ref.watch(marksProvider);
   final shared = friends.mine.toList();
-  if (shared.isEmpty) return own;
+  final habits = [
+    for (final habit in own.habits) habit.copyWith(plan: marks.plans[habit.id]),
+    for (final habit in shared)
+      Habit(
+        id: habit.id,
+        name: habit.name,
+        icon: habit.icon,
+        created: habit.joined[friends.me]!,
+        partner: friends.nameOf(friends.friendOf(habit)!),
+        plan: marks.plans[habit.id] ?? HabitPlan.everyDay,
+      ),
+  ];
+  if (marks.order.isNotEmpty) {
+    final places = {for (final (i, id) in marks.order.indexed) id: i};
+    // Sorting alone could mix up habits without a place.
+    final before = {for (final (i, habit) in habits.indexed) habit.id: i};
+    int place(Habit habit) =>
+        places[habit.id] ?? places.length + before[habit.id]!;
+    habits.sort((a, b) => place(a).compareTo(place(b)));
+  }
   return HabitsState(
-    habits: [
-      ...own.habits,
-      for (final habit in shared)
-        Habit(
-          id: habit.id,
-          name: habit.name,
-          icon: habit.icon,
-          created: habit.joined[friends.me]!,
-          partner: friends.nameOf(friends.friendOf(habit)!),
-        ),
-    ],
+    habits: habits,
     logs: {
       ...own.logs,
       for (final habit in shared) habit.id: habit.daysFor(friends.me!),
@@ -330,11 +370,6 @@ final allHabitsProvider = Provider<HabitsState>((ref) {
   );
 });
 
-final progressProvider = Provider<Progress>((ref) {
-  final state = ref.watch(allHabitsProvider);
-  return Progress(
-    today: ref.watch(todayProvider),
-    logs: state.logs,
-    created: {for (final habit in state.habits) habit.id: habit.created},
-  );
-});
+final progressProvider = Provider<Progress>(
+  (ref) => ref.watch(allHabitsProvider).progress(ref.watch(todayProvider)),
+);

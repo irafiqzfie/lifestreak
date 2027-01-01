@@ -127,6 +127,7 @@ class HeatGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
+      final p = Palette.of(context);
       final cell = (box.maxWidth - gap * (block.columns - 1)) / block.columns;
       final pitch = cell + gap;
       final height = _labelHeight + pitch * block.rows - gap;
@@ -146,7 +147,7 @@ class HeatGrid extends StatelessWidget {
             Grow(
               builder: (context, grown) => CustomPaint(
                 size: Size(box.maxWidth, height),
-                painter: _GridPainter(this, cell, grown),
+                painter: _GridPainter(this, cell, grown, p),
               ),
             ),
             if (_selectedRect(cell) case final rect?)
@@ -158,7 +159,12 @@ class HeatGrid extends StatelessWidget {
                     duration: motion(context, Pace.move),
                     curve: Pace.glide,
                     builder: (context, rect, _) => CustomPaint(
-                      painter: _EdgePainter(rect!, radius, small: cell < 12),
+                      painter: _EdgePainter(
+                        rect!,
+                        radius,
+                        p.text,
+                        small: cell < 12,
+                      ),
                     ),
                   ),
                 ),
@@ -197,19 +203,21 @@ class HeatGrid extends StatelessWidget {
 String describeDay(Progress progress, Day day) {
   final done = progress.doneOn(day), total = progress.totalOn(day);
   if (progress.firstDay == null) return 'No habits yet';
-  if (total == 0) return 'Before your first habit';
+  if (day < progress.firstDay!) return 'Before your first habit';
+  if (total == 0) return 'Rest day';
   return progress.isPerfect(day)
       ? 'Perfect day, $done of $total'
       : '$done of $total habits';
 }
 
 class _GridPainter extends CustomPainter {
-  const _GridPainter(this.grid, this.cell, this.grown);
+  const _GridPainter(this.grid, this.cell, this.grown, this.p);
   final HeatGrid grid;
   final double cell;
 
   /// From 0 to 1 while the squares come up, one column after another.
   final double grown;
+  final Palette p;
 
   Rect _rect(int i) => grid._rect(i, cell);
 
@@ -233,8 +241,6 @@ class _GridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // The heatmap sits on white in both looks, so its colours are fixed.
-    final p = Palette.light;
     final centred = grid.showNumbers;
     for (final MapEntry(key: column, value: label)
         in grid.block.marks.entries) {
@@ -270,12 +276,12 @@ class _GridPainter extends CustomPainter {
       final total = counted.totalOn(day), done = counted.doneOn(day);
       final counts = day <= grid.today && total > 0;
       final shade = shadeFor(done, total);
-      paint.color = counts ? grid.ramp[shade] : const Color(0xFFF4F6F4);
+      paint.color = counts ? grid.ramp[shade] : p.blankDay;
       canvas.drawRRect(
         RRect.fromRectAndRadius(rect, Radius.circular(grid.radius)),
         paint,
       );
-      final ink = counts && grid.ramp[shade].computeLuminance() < .2
+      final ink = paint.color.computeLuminance() < .2
           ? Colors.white
           : Palette.ink;
       // What's written on a square waits until it's all there.
@@ -341,6 +347,7 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter old) =>
       old.cell != cell ||
       old.grown != grown ||
+      old.p != p ||
       old.grid.block != grid.block ||
       old.grid.counts != grid.counts ||
       old.grid.today != grid.today ||
@@ -351,9 +358,10 @@ class _GridPainter extends CustomPainter {
 
 /// The outline around the chosen day.
 class _EdgePainter extends CustomPainter {
-  const _EdgePainter(this.rect, this.radius, {required this.small});
+  const _EdgePainter(this.rect, this.radius, this.color, {required this.small});
   final Rect rect;
   final double radius;
+  final Color color;
   final bool small;
 
   @override
@@ -365,7 +373,7 @@ class _EdgePainter extends CustomPainter {
         Radius.circular(radius + room),
       ),
       Paint()
-        ..color = Palette.ink
+        ..color = color
         ..style = PaintingStyle.stroke
         ..strokeWidth = small ? 1.5 : 2.5,
     );
@@ -373,5 +381,8 @@ class _EdgePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_EdgePainter old) =>
-      old.rect != rect || old.radius != radius || old.small != small;
+      old.rect != rect ||
+      old.color != color ||
+      old.radius != radius ||
+      old.small != small;
 }

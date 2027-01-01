@@ -86,5 +86,5 @@ final canAddReminderProvider = Provider<bool>(
   (ref) =>
       ref.watch(shopProvider) == null ||
       ref.watch(proProvider) ||
-      ref.watch(remindersProvider.select((r) => r.length)) < freeReminders,
+      ref.watch(reminderCountProvider) < freeReminders,
 );

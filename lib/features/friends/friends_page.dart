@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/clock.dart';
 import '../../core/icons.dart';
-import '../../core/progress.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../account/account_service.dart';
@@ -458,15 +457,17 @@ class _Lane extends StatelessWidget {
 
 /// How many days in a row a friend and I did something together.
 int daysTogether(FriendsState friends, Friend friend, WidgetRef ref) {
-  final habits = [
+  final ids = {
     for (final habit in friends.mine)
-      if (habit.pair == friend.pair) habit,
-  ];
-  return Progress(
-    today: ref.watch(todayProvider),
-    logs: {for (final habit in habits) habit.id: habit.daysFor(friends.me!)},
-    created: {for (final habit in habits) habit.id: habit.joined[friends.me]!},
-  ).dayStreak;
+      if (habit.pair == friend.pair) habit.id,
+  };
+  final all = ref.watch(allHabitsProvider);
+  return all
+      .progress(
+        ref.watch(todayProvider),
+        all.habits.where((habit) => ids.contains(habit.id)),
+      )
+      .dayStreak;
 }
 
 class _SharedCard extends ConsumerWidget {

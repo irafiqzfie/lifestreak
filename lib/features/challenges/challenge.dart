@@ -49,16 +49,24 @@ class Challenge {
     Goal.habit => progress.habitDays(habit, from, to),
   };
 
-  /// The most that can be reached.
-  static int most(Progress progress, Goal goal, int length) => goal == Goal.done
-      ? length * progress.totalOn(progress.today).clamp(1, 1000)
-      : length;
+  /// The most that can be reached from today on, leaving out rest days.
+  static int most(Progress progress, Goal goal, String habit, int length) {
+    var sum = 0;
+    for (var i = 0; i < length; i++) {
+      final planned = progress.plannedOn(
+        progress.today + i,
+        habit: goal == Goal.habit ? habit : null,
+      );
+      sum += goal == Goal.done ? planned : planned.clamp(0, 1);
+    }
+    return sum.clamp(1, 1000 * length);
+  }
 
   /// A little more than in the days before, or a fair start without any.
   static int suggest(Progress progress, Goal goal, String habit, int length) {
     final today = progress.today;
     final before = countIn(progress, goal, habit, today - length, today - 1);
-    final max = most(progress, goal, length);
+    final max = most(progress, goal, habit, length);
     final least = (max * (goal == Goal.perfect ? .3 : .5)).ceil();
     final more = goal == Goal.done ? (before * 1.1).ceil() : before + 1;
     return (more > least ? more : least).clamp(1, max);

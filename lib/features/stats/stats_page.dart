@@ -39,11 +39,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     final one = all.habits.where((h) => h.id == widget.habit).firstOrNull;
     final whole = ref.watch(progressProvider);
     final today = whole.today;
-    Progress only(Habit habit) => Progress(
-      today: today,
-      logs: all.logs,
-      created: {habit.id: habit.created},
-    );
+    Progress only(Habit habit) => all.progress(today, [habit]);
     final progress = one == null ? whole : only(one);
     final title = one?.name ?? 'Statistics';
     final first = progress.firstDay;
@@ -62,7 +58,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
     }
 
     final to = today - 1, from = _span.start(today, first);
-    final rate = progress.rate(from, to)!;
+    final rate = progress.rate(from, to);
     final sunday = ref.watch(
       settingsProvider.select((s) => s.weekStartsSunday),
     );
@@ -82,14 +78,16 @@ class _StatsPageState extends ConsumerState<StatsPage> {
         ),
         const SizedBox(height: 18),
         Rolling(
-          percent(rate),
-          value: (rate * 100).round(),
+          rate == null ? '–' : percent(rate),
+          value: rate == null ? null : (rate * 100).round(),
           textAlign: TextAlign.center,
           style: display(72, height: 1),
         ),
         const SizedBox(height: 4),
         Text(
-          one == null
+          rate == null
+              ? 'Only rest days in this time'
+              : one == null
               ? '${progress.score(from, to)} of '
                     '${count(progress.chances(from, to), 'habit')} done'
               : 'Done on ${progress.score(from, to)} of '
@@ -98,7 +96,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         Muted(
-          before == null
+          before == null || rate == null
               ? 'Since ${from.short}'
                     '${from.year == today.year ? '' : ' ${from.year}'}, '
                     'up to yesterday'
@@ -168,7 +166,7 @@ class _TrendState extends State<_Trend> {
     String describe(Stretch s) {
       final all = progress.chances(s.from, s.to);
       return all == 0
-          ? 'No habits yet'
+          ? 'Nothing was planned'
           : '${percent(progress.score(s.from, s.to) / all)}, '
                 '${progress.score(s.from, s.to)} of $all';
     }
@@ -368,7 +366,7 @@ class _Weekdays extends StatelessWidget {
     );
     final p = Palette.of(context);
     return Semantics(
-      label: '$name, ${rate == null ? 'not yet' : percent(rate)}',
+      label: '$name, ${rate == null ? 'nothing planned' : percent(rate)}',
       excludeSemantics: true,
       child: Column(
         children: [
@@ -397,7 +395,7 @@ class _HabitLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Press(
     label:
-        '${habit.name}, ${rate == null ? 'new' : percent(rate!)}. '
+        '${habit.name}, ${rate == null ? 'nothing to count yet' : percent(rate!)}. '
         'See its statistics',
     onTap: () => StatsPage.open(context, habit: habit.id),
     child: Padding(
@@ -424,7 +422,11 @@ class _HabitLine extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      rate == null ? 'New' : percent(rate!),
+                      rate != null
+                          ? percent(rate!)
+                          : habit.plan.isPaused
+                          ? 'Paused'
+                          : 'New',
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ],

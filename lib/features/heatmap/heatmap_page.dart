@@ -110,10 +110,10 @@ class _HeatCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final green = colours == HeatColours.green;
-    final ramp = green ? greenRamp : redToGreenRamp;
+    final p = Palette.of(context);
+    final ramp = green ? p.greens : p.redToGreens;
     return Panel(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -129,36 +129,38 @@ class _HeatCard extends ConsumerWidget {
             onPick: onPick,
           ),
           const SizedBox(height: 8),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          Row(
             children: [
-              ExcludeSemantics(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const _Small('None'),
-                      const SizedBox(width: 8),
-                      for (final shade in ramp)
-                        AnimatedContainer(
-                          duration: motion(context, Pace.move),
-                          width: 14,
-                          height: 14,
-                          margin: const EdgeInsets.only(right: 4),
-                          decoration: BoxDecoration(
-                            color: shade,
-                            borderRadius: BorderRadius.circular(4),
+              Expanded(
+                child: ExcludeSemantics(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      children: [
+                        const Muted('None', size: 13),
+                        const SizedBox(width: 8),
+                        for (final shade in ramp)
+                          AnimatedContainer(
+                            duration: motion(context, Pace.move),
+                            width: 14,
+                            height: 14,
+                            margin: const EdgeInsets.only(right: 4),
+                            decoration: BoxDecoration(
+                              color: shade,
+                              borderRadius: BorderRadius.circular(4),
+                            ),
                           ),
-                        ),
-                      const SizedBox(width: 4),
-                      const _Small('All'),
-                    ],
+                        const SizedBox(width: 4),
+                        const Muted('All', size: 13),
+                      ],
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(width: 12),
               Press(
+                label: green ? 'Use red to green' : 'Use green',
                 onTap: () {
                   Feel.choose();
                   ref
@@ -168,17 +170,18 @@ class _HeatCard extends ConsumerWidget {
                       );
                 },
                 child: Container(
-                  constraints: const BoxConstraints(minHeight: 44),
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  child: Rolling(
-                    green ? 'Use red to green' : 'Use green',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Palette.ink,
-                      decoration: TextDecoration.underline,
-                      decorationColor: Palette.ink,
-                    ),
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.inset,
+                    shape: BoxShape.circle,
+                  ),
+                  child: _Dots(
+                    green
+                        ? [p.redToGreens[0], p.redToGreens[4], p.redToGreens[5]]
+                        : [p.greens[2], p.greens[4], p.greens[5]],
+                    edge: p.inset,
                   ),
                 ),
               ),
@@ -190,13 +193,44 @@ class _HeatCard extends ConsumerWidget {
   }
 }
 
-class _Small extends StatelessWidget {
-  const _Small(this.text);
-  final String text;
+/// Three dots in the colours that a tap changes the heatmap to.
+class _Dots extends StatelessWidget {
+  const _Dots(this.colours, {required this.edge});
+  final List<Color> colours;
+
+  /// The button's own colour, which keeps the dots apart.
+  final Color edge;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(text, style: TextStyle(fontSize: 13, color: Palette.light.muted));
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 28,
+    child: Stack(
+      children: [
+        for (final (i, at) in const [
+          Alignment(0, -.9),
+          Alignment(-1, .8),
+          Alignment(1, .8),
+        ].indexed)
+          Align(
+            alignment: at,
+            child: AnimatedContainer(
+              duration: motion(context, Pace.move),
+              width: 15,
+              height: 15,
+              decoration: BoxDecoration(
+                color: colours[i],
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: edge,
+                  width: 1.5,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                ),
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 class _DayLine extends ConsumerWidget {

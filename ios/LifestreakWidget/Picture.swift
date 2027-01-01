@@ -9,6 +9,15 @@ struct Picture: Codable {
 
     /// Whether a friend ticked it. Only the app can undo that.
     let friends: Bool
+
+    /// The days it counts on: 1 for Monday, 2 for Tuesday, up to 64 for
+    /// Sunday, added up. Missing until the app was opened once.
+    var days: Int? = nil
+
+    func counts(on day: Int) -> Bool {
+      // 1 January 1970 was a Thursday.
+      (days ?? 127) & (1 << ((day + 3) % 7)) != 0
+    }
   }
 
   /// Days are counted from 1 January 1970.
@@ -17,10 +26,14 @@ struct Picture: Codable {
   let sunday: Bool
   let ramp: [Int]
 
+  /// The shades on a dark ground. Missing until the app was opened once.
+  var darkRamp: [Int]? = nil
+
   /// The streak that ended the day before `day`.
   let before: Int
 
-  /// A shade for each day before `day`, or a dot before the first habit.
+  /// A shade for each day before `day`, or a dot before the first habit
+  /// and on rest days.
   let past: String
   let habits: [Habit]
 }
@@ -28,7 +41,6 @@ struct Picture: Codable {
 /// The habits on one day: the app's picture, with the widget's taps on top.
 struct DayView {
   let day: Int
-  let habits: [Picture.Habit]
   let picture: Picture?
 
   /// See `Shelf.held`.
@@ -40,7 +52,6 @@ struct DayView {
     self.day = day
     self.picture = picture
     self.taps = taps
-    habits = picture?.habits ?? []
     past = Array(picture?.past ?? "")
   }
 
@@ -66,6 +77,16 @@ struct DayView {
     let parts = here.dateComponents([.year, .month, .day], from: date)
     return Int((utc.date(from: parts)!.timeIntervalSince1970 / 86400).rounded(.down))
   }
+
+  /// Those that count on `day`, and any done all the same.
+  var habits: [Picture.Habit] { habits(on: day) }
+
+  private func habits(on day: Int) -> [Picture.Habit] {
+    (picture?.habits ?? []).filter { $0.counts(on: day) || isDone($0, on: day) || (day == self.day && held[$0.id] != nil) }
+  }
+
+  /// Nothing is planned, but there are habits.
+  var isRest: Bool { habits.isEmpty && !(picture?.habits ?? []).isEmpty }
 
   func isDone(_ habit: Picture.Habit, on day: Int? = nil) -> Bool {
     let day = day ?? self.day
@@ -94,6 +115,7 @@ struct DayView {
       let i = past.count - (picture.day - day)
       return i < 0 ? nil : past[i].wholeNumberValue
     }
+    let habits = habits(on: day)
     if habits.isEmpty { return nil }
     let done = habits.filter { isDone($0, on: day) }.count
     if done == 0 { return 0 }
@@ -101,14 +123,17 @@ struct DayView {
     return min(5, max(1, Int((Double(done) / Double(habits.count) * 6).rounded())))
   }
 
-  /// Days in a row with something done. Today isn't over, so it can't break it.
+  /// Days in a row with something done. Today isn't over, so it can't break it,
+  /// and rest days are passed over.
   var streak: Int {
     guard let picture else { return 0 }
     var length = 0
     var at = (shade(on: day) ?? 0) > 0 ? day : day - 1
     while at >= picture.day {
-      if (shade(on: at) ?? 0) == 0 { return length }
-      length += 1
+      if let shade = shade(on: at) {
+        if shade == 0 { return length }
+        length += 1
+      }
       at -= 1
     }
     // An evening flight west can make the picture a day ahead.

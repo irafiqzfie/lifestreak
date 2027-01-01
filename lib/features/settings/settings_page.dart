@@ -9,7 +9,7 @@ import '../account/account_service.dart';
 import '../account/sign_in_page.dart';
 import '../export/export_section.dart';
 import '../friends/friends_controller.dart';
-import '../habits/habit_form.dart';
+import '../habits/habits_page.dart';
 import '../habits/habits_controller.dart';
 import '../pro/pro_controller.dart';
 import '../pro/pro_page.dart';
@@ -139,9 +139,9 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              colours(HeatColours.green, 'Green', greenRamp),
+              colours(HeatColours.green, 'Green', p.greens),
               const SizedBox(width: 10),
-              colours(HeatColours.redToGreen, 'Red to green', redToGreenRamp),
+              colours(HeatColours.redToGreen, 'Red to green', p.redToGreens),
             ],
           ),
         ),
@@ -155,33 +155,10 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
           const SectionTitle('Your habits'),
           Panel(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
-            child: Column(
-              children: [
-                for (final habit in habits)
-                  Press(
-                    label: 'Edit ${habit.name}',
-                    onTap: () => HabitForm.open(context, habit: habit),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 56),
-                      child: Row(
-                        children: [
-                          LineIcon(habitIcon(habit.icon), size: 24),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              habit.name,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          LineIcon(Ico.go, size: 20, color: p.muted),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
+            child: MoreRow(
+              name: count(habits.length, 'habit'),
+              note: 'Their order, days and pauses',
+              onTap: () => HabitsPage.open(context),
             ),
           ),
         ],

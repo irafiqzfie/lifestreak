@@ -79,6 +79,18 @@ void main() {
     expect(widget.picture['before'], 2);
   });
 
+  test('the widget knows the days of each habit', () async {
+    final day = today.weekday;
+    await store.write(
+      'marks',
+      '{"plan:h_1":"1970-01-01:${127 - (1 << (day - 1))}",'
+          '"plan:h_2":"2026-12-25:0"}',
+    );
+    await open();
+    expect(widget.picture['habits'][0]['days'], 127 - 16);
+    expect(widget.picture['habits'][1]['days'], 0);
+  });
+
   test('taps on the widget count once the app opens', () async {
     widget
       ..tap('h_1', true)
