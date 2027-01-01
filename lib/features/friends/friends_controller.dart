@@ -12,7 +12,9 @@ import '../account/account_service.dart';
 import '../habits/habit.dart';
 import '../habits/habits_controller.dart';
 import '../sync/sync_controller.dart';
+import '../titles/titles.dart';
 import 'friend.dart';
+import 'friend_challenge.dart';
 import 'friends_remote.dart';
 
 @immutable
@@ -68,6 +70,14 @@ class FriendsState {
   Iterable<SharedHabit> get offered =>
       shared.values.where((h) => _isOpen(h) && !h.joined.containsKey(me));
 
+  /// Friends whose challenge waits for my answer.
+  Iterable<Friend> get challenging => accepted.where(
+    (f) => switch (f.challenge) {
+      final c? => c.start == null && c.by != me,
+      null => false,
+    },
+  );
+
   /// Whether [habit]'s friend sent a reminder about it on [day].
   bool isSnoozed(SharedHabit habit, Day day) {
     final snooze = friendOf(habit)?.snoozeFrom;
@@ -109,7 +119,11 @@ final friendsPublisherProvider = Provider<void>((ref) {
     ),
   );
   if (name == null) return;
-  final totals = Totals.of(ref.watch(progressProvider), name);
+  final totals = Totals.of(
+    ref.watch(progressProvider),
+    name,
+    title: ref.watch(wornTitleProvider)?.title ?? '',
+  );
   scheduleMicrotask(() {
     if (ref.mounted) ref.read(friendsProvider.notifier).publish(totals);
   });
@@ -418,6 +432,32 @@ class FriendsController extends Notifier<FriendsState> {
     habit.pair,
     (habit: habit.id, day: ref.read(todayProvider).key),
   );
+
+  /// Asks a friend for a challenge, in place of the one before it.
+  Future<void> challenge(
+    Friend friend, {
+    required Contest contest,
+    required int length,
+    int target = 0,
+  }) => _remote.setChallenge(
+    friend.pair,
+    FriendChallenge(
+      contest: contest,
+      length: length,
+      target: target,
+      by: state.me!,
+    ),
+  );
+
+  /// Says yes to a friend's challenge, which starts it today.
+  Future<void> takeChallenge(Friend friend) => _remote.setChallenge(
+    friend.pair,
+    friend.challenge!.begin(ref.read(todayProvider)),
+  );
+
+  /// Says no to a challenge, takes it back, or ends it for both.
+  Future<void> dropChallenge(Friend friend) =>
+      _remote.setChallenge(friend.pair, null);
 
   // Syncing
 

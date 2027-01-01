@@ -105,6 +105,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start a 7-day round'));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, 900));
+    await tester.pumpAndSettle();
     await tester.tap(label('Back'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read'));

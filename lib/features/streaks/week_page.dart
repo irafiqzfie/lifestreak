@@ -6,10 +6,15 @@ import '../../core/icons.dart';
 import '../../core/progress.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../challenges/challenge.dart';
+import '../challenges/challenge_page.dart';
 import '../habits/habits_controller.dart';
 import '../moments/marks.dart';
 import '../moments/review_page.dart';
 import '../moments/round_page.dart';
+import '../stats/stats_page.dart';
+import '../titles/titles.dart';
+import '../titles/titles_page.dart';
 
 /// Name, days in a row, and colour of each badge.
 const streakBadges = [
@@ -73,7 +78,7 @@ class WeekPage extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
           child: Column(
             children: [
-              _More(
+              MoreRow(
                 name: 'Round',
                 note: switch (ref.watch(marksProvider).round) {
                   null => 'Pick 7, 14 or 30 days',
@@ -83,12 +88,34 @@ class WeekPage extends ConsumerWidget {
                 },
                 onTap: () => RoundPage.open(context),
               ),
+              MoreRow(
+                name: 'Challenge',
+                note: switch (ref.watch(challengeStateProvider)) {
+                  null => 'Set yourself a goal',
+                  final state =>
+                    '${state.done} of ${state.challenge.target}'
+                        '${state.isOpen ? '' : ', finished'}',
+                },
+                onTap: () => ChallengePage.open(context),
+              ),
               if (progress.activeDays(lastWeek, lastWeek + 6) > 0)
-                _More(
+                MoreRow(
                   name: 'Last week',
                   note: '${lastWeek.short} to ${(lastWeek + 6).short}',
                   onTap: () => ReviewPage.open(context, ref),
                 ),
+              MoreRow(
+                name: 'Statistics',
+                note: 'What goes well, and when',
+                onTap: () => StatsPage.open(context),
+              ),
+              MoreRow(
+                name: 'Titles',
+                note:
+                    ref.watch(wornTitleProvider)?.title ??
+                    'Earned by what you do',
+                onTap: () => TitlesPage.open(context, ref),
+              ),
             ],
           ),
         ),
@@ -158,42 +185,6 @@ class WeekPage extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// A line that opens another page.
-class _More extends StatelessWidget {
-  const _More({required this.name, required this.note, required this.onTap});
-  final String name, note;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Press(
-    onTap: onTap,
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 60),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    height: 1.25,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                Muted(note),
-              ],
-            ),
-          ),
-          LineIcon(Ico.go, size: 20, color: Palette.of(context).muted),
-        ],
-      ),
-    ),
-  );
 }
 
 /// The seven days up to [to].

@@ -85,14 +85,14 @@ service cloud.firestore {
       allow delete: if request.auth != null && resource.data.owner == me();
     }
 
-    // What friends see: daily totals, without any habit names.
+    // What friends see: daily totals and a title, without any habit names.
     match /people/{person} {
       allow get: if request.auth != null
         && (me() == person || areFriends(pairOf(me(), person)));
       allow delete: if request.auth != null && me() == person;
       allow create, update: if request.auth != null && me() == person
         && request.resource.data.keys().hasOnly(['name', 'from', 'done',
-            'total', 'streak', 'best', 'last_active'])
+            'total', 'streak', 'best', 'last_active', 'title'])
         && isName(request.resource.data.name)
         && request.resource.data.from is string
         && request.resource.data.from.size() == 10
@@ -103,7 +103,9 @@ service cloud.firestore {
         && request.resource.data.streak is int
         && request.resource.data.best is int
         && request.resource.data.last_active is string
-        && request.resource.data.last_active.size() <= 10;
+        && request.resource.data.last_active.size() <= 10
+        && request.resource.data.get('title', '') is string
+        && request.resource.data.get('title', '').size() <= 40;
     }
 
     function pairOf(a, b) {
@@ -158,8 +160,25 @@ service cloud.firestore {
       }
       function isTouch() {
         return resource.data.state == 'friends'
-          && changes().hasOnly(['snoozes', 'touched_at'])
-          && (!changes().hasAny(['snoozes']) || isSnooze());
+          && changes().hasOnly(['snoozes', 'challenge', 'touched_at'])
+          && (!changes().hasAny(['snoozes']) || isSnooze())
+          && (!changes().hasAny(['challenge']) || isChallenge());
+      }
+      // Either one can ask, or end it for both. Only the person who was asked
+      // can say yes, and only to what they were asked.
+      function isChallenge() {
+        let now = request.resource.data.get('challenge', null);
+        let before = resource.data.get('challenge', null);
+        return now == null || (
+          now.keys().hasOnly(['contest', 'length', 'target', 'by', 'start'])
+          && now.contest in ['done', 'perfect', 'together']
+          && now.length in [7, 14, 30]
+          && now.target is int && now.target >= 0 && now.target <= 100000
+          && now.start is string
+          && ((now.by == me() && now.start == '')
+            || (before != null && before.by != me() && before.start == ''
+              && now.start.size() == 10
+              && now.diff(before).affectedKeys().hasOnly(['start']))));
       }
       // One gentle reminder a day. The app counts calendar days; this only
       // stops anyone sending many.

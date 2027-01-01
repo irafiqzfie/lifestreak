@@ -12,6 +12,7 @@ import '../habits/habits_controller.dart';
 import '../home/home_shell.dart';
 import '../moments/marks.dart';
 import '../settings/settings_controller.dart';
+import '../stats/stats_page.dart';
 import '../streaks/week_page.dart';
 import 'heat_grid.dart';
 import 'ranges.dart';
@@ -76,6 +77,15 @@ class _HeatmapPageState extends ConsumerState<HeatmapPage>
         _DayLine(progress: progress, day: selected),
         const SizedBox(height: 14),
         _StreakCard(streak: progress.dayStreak),
+        const SizedBox(height: 14),
+        Panel(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+          child: MoreRow(
+            name: 'Statistics',
+            note: 'What goes well, and when',
+            onTap: () => StatsPage.open(context),
+          ),
+        ),
       ],
     );
   }

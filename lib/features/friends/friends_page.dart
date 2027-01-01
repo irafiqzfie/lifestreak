@@ -16,6 +16,7 @@ import '../pro/pro_page.dart';
 import 'add_friend_page.dart';
 import 'attempts.dart';
 import 'avatar.dart';
+import 'challenge_friend_page.dart';
 import 'compare_page.dart';
 import 'friend.dart';
 import 'friends_controller.dart';
@@ -175,6 +176,21 @@ class _FriendsPageState extends ConsumerState<FriendsPage> with Attempts {
                   onYes: () => _needsPro(() => notify.join(habit.id)),
                   onNo: () => notify.leave(habit.id),
                 ),
+            for (final friend in friends.challenging)
+              if (friend.challenge case final challenge?)
+                _Question(
+                  key: ValueKey('challenge ${friend.pair}'),
+                  avatar: Avatar(friends.nameOf(friend), id: friend.id),
+                  title: '${friends.nameOf(friend)} challenges you',
+                  text: '${challenge.title}, for ${challenge.length} days.',
+                  yes: 'You’re on',
+                  onYes: busy
+                      ? null
+                      : () => _needsPro(() => notify.takeChallenge(friend)),
+                  onNo: busy
+                      ? null
+                      : () => _do(() => notify.dropChallenge(friend)),
+                ),
           ],
         ),
         noteLine(),
@@ -204,6 +220,17 @@ class _FriendsPageState extends ConsumerState<FriendsPage> with Attempts {
               onTap: () => ComparePage.open(context, friend.id),
             ),
         ],
+        for (final friend in accepted)
+          if (friend.challenge case final challenge?
+              when challenge.isRecent(today))
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: FriendChallengeCard(
+                friend,
+                challenge,
+                onTap: () => ComparePage.open(context, friend.id),
+              ),
+            ),
         LiveColumn(
           children: [
             for (final friend in friends.friends)

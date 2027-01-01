@@ -7,6 +7,7 @@ import 'package:lifestreak/core/day.dart';
 import 'package:lifestreak/core/store.dart';
 import 'package:lifestreak/features/account/account_service.dart';
 import 'package:lifestreak/features/friends/friend.dart';
+import 'package:lifestreak/features/friends/friend_challenge.dart';
 import 'package:lifestreak/features/friends/friends_controller.dart';
 import 'package:lifestreak/features/friends/friends_remote.dart';
 import 'package:lifestreak/features/habits/habits_controller.dart';
@@ -39,6 +40,7 @@ class FakeFriends implements FriendsRemote {
     required String askedBy,
     bool accepted = false,
     Map<String, Snooze> snoozes = const {},
+    FriendChallenge? challenge,
   }) {
     final touched = '${++_touched}';
     pairs[pair] = (me) {
@@ -52,12 +54,18 @@ class FakeFriends implements FriendsRemote {
         touched: touched,
         snoozeFrom: snoozes[other],
         snoozeTo: snoozes[me],
+        challenge: challenge,
       );
     };
     _changes.add(null);
   }
 
-  void _again(String pair, {bool? accepted, Map<String, Snooze>? snoozes}) {
+  void _again(
+    String pair, {
+    bool? accepted,
+    Map<String, Snooze>? snoozes,
+    (FriendChallenge?,)? challenge,
+  }) {
     final [a, b] = pair.split('_');
     final forA = pairs[pair]!(a), forB = pairs[pair]!(b);
     _set(
@@ -66,6 +74,7 @@ class FakeFriends implements FriendsRemote {
       askedBy: forA.askedByMe ? a : b,
       accepted: accepted ?? forA.accepted,
       snoozes: snoozes ?? {a: ?forA.snoozeTo, b: ?forB.snoozeTo},
+      challenge: challenge == null ? forA.challenge : challenge.$1,
     );
   }
 
@@ -164,6 +173,13 @@ class FakeFriends implements FriendsRemote {
   Future<void> snooze(String me, String pair, Snooze snooze) async {
     _check();
     _again(pair, snoozes: {me: snooze});
+  }
+
+  @override
+  Future<void> setChallenge(String pair, FriendChallenge? challenge) async {
+    _check();
+    // Travels as it would for real.
+    _again(pair, challenge: (FriendChallenge.fromJson(challenge?.toJson()),));
   }
 
   @override
@@ -296,6 +312,42 @@ void main() {
     expect(totals.streakOn(today), 1);
     expect(totals.streakOn(today + 2), 0);
     expect(totals.toJson().toString(), isNot(contains('Secret')));
+  });
+
+  test('a challenge waits for a yes, then counts for both', () async {
+    final (ana, ben) = await pair();
+    for (final phone in [ana, ben]) {
+      await phone.box
+          .read(habitsProvider.notifier)
+          .add(name: 'Secret', icon: 'star');
+    }
+    Friend friend(Phone phone) => phone.state.accepted.single;
+    await ana.friends.challenge(friend(ana), contest: Contest.done, length: 7);
+    await ben.settle();
+    expect(ana.state.challenging, isEmpty);
+    expect(ben.state.challenging, hasLength(1));
+    expect(friend(ben).challenge!.isRecent(today), isFalse);
+
+    await ben.friends.takeChallenge(friend(ben));
+    await ana.settle();
+    final challenge = friend(ana).challenge!;
+    expect(challenge.start, today);
+    expect(challenge.last, today + 6);
+    expect(challenge.isOn(today + 6), isTrue);
+    expect(challenge.isOver(today + 7), isTrue);
+    expect(challenge.isRecent(today + 14), isFalse);
+    expect(ben.state.challenging, isEmpty);
+
+    await ben.box.read(habitsProvider.notifier).toggle(ben.id('Secret'), today);
+    await ben.settle();
+    await ana.friends.refresh();
+    await ana.settle();
+    expect(challenge.scoreOf(ana.state.totals['ben']), 1);
+    expect(challenge.scoreOf(null), 0);
+
+    await ana.friends.dropChallenge(friend(ana));
+    await ben.settle();
+    expect(friend(ben).challenge, isNull);
   });
 
   test('two people who ask each other become friends', () async {
@@ -792,6 +844,49 @@ void main() {
       expect(cloud.pairs, isEmpty);
     });
 
+    testWidgets('challenge a friend, and answer a challenge', (tester) async {
+      ben();
+      await open(tester, as: 'ana');
+      FriendChallenge? now() => cloud.pairs['ana_ben']!('ana').challenge;
+      await tap(tester, label('Friends'));
+      await tap(tester, label(RegExp('^Ben, .*Compare')));
+      await tap(tester, find.text('Challenge Ben'));
+      await tap(tester, find.text('Reach a number together'));
+      await tap(tester, label('Less'));
+      await tap(tester, find.text('Send to Ben'));
+      expect(now()!.contest, Contest.together);
+      // One less than every habit, every day.
+      expect(now()!.target, 13);
+      expect(find.textContaining('waiting for Ben to say yes'), findsOne);
+      await tap(tester, find.text('Cancel'));
+      expect(now(), isNull);
+      await back(tester);
+
+      cloud._again(
+        'ana_ben',
+        challenge: (
+          const FriendChallenge(contest: Contest.done, length: 7, by: 'ben'),
+        ),
+      );
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+      expect(label('Friends, 1 waiting for you'), findsOne);
+      expect(find.text('Ben challenges you'), findsOne);
+      await tap(tester, find.text('You’re on'));
+      expect(now()!.start, today);
+      expect(
+        label(
+          'Challenge with Ben, Most habits done. 7 days left. '
+          'You 0, Ben 2. Ben is 2 ahead',
+        ),
+        findsOne,
+      );
+      await tap(tester, label(RegExp('^Challenge with Ben')));
+      await tap(tester, find.text('End it early'));
+      await tap(tester, find.text('End it'));
+      expect(now(), isNull);
+      expect(find.text('Challenge Ben'), findsOne);
+    });
+
     testWidgets('a shared habit on Today and its own page', (tester) async {
       ben(shares: true, ticked: true);
       await open(tester, as: 'ana');
@@ -884,6 +979,32 @@ void main() {
         await tester.pumpAndSettle();
         await tap(tester, label(RegExp('^Ben, .*Compare')));
         await tap(tester, find.text('See every day'));
+        await back(tester);
+        for (final (contest, start) in [
+          (Contest.together, null),
+          (Contest.perfect, today - 3),
+          (Contest.together, today - 20),
+        ]) {
+          cloud._again(
+            'ana_ben',
+            challenge: (
+              FriendChallenge(
+                contest: contest,
+                length: 14,
+                by: 'ben',
+                target: 120,
+                start: start,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle(const Duration(seconds: 1));
+          if (start == today - 3) {
+            await tap(tester, find.text('End it early'));
+          }
+        }
+        expect(find.textContaining('may still come in'), findsNothing);
+        await tap(tester, find.text('New challenge'));
+        await tap(tester, label(RegExp('^Reach a number together')));
         await back(tester);
         await tap(tester, find.text('Remove friend'));
         await back(tester);
