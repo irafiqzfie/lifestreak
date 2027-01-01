@@ -10,7 +10,7 @@ enum LegalText {
     (
       '',
       [
-        'Last updated: 31 December 2026',
+        'Last updated: 1 January 2027',
         'Lifestreak keeps as little about you as it can. There are no ads and '
             'no tracking, and your data is never sold.',
       ],
@@ -26,8 +26,8 @@ enum LegalText {
         '• Your email address, to sign you in',
         '• Your habits and the days you did them, to keep them the same on '
             'your devices',
-        '• The days you mark as meaningful, your round, and which look-backs '
-            'you have seen',
+        '• The days you mark as meaningful, your round, your challenges, your '
+            'titles, and which look-backs you have seen',
         'Google Firebase stores this for us, and your habits are kept in '
             'Singapore. Google also handles your password, which we never see, '
             'and technical details such as your IP address, to keep accounts '
@@ -40,8 +40,11 @@ enum LegalText {
         'Friends are optional too. If you use them, we also keep the name you '
             'choose, your friend code, and who your friends are.',
         '• People you accept as friends see your name, how many habits you had '
-            'and did each day, and your streaks. They don’t see the names of '
-            'your own habits or your email address.',
+            'and did each day, your streaks, and the title you go by, which '
+            'can hint at a habit. They don’t see the names of your own habits '
+            'or your email address.',
+        '• For a challenge with a friend, we keep what it counts, how long it '
+            'lasts and when it began. Both of you see it.',
         '• For a habit you share, both of you see its name, who did it on '
             'which day, and the reminders you send each other about it. If you '
             'share a habit you already had, that includes its earlier days.',
@@ -77,7 +80,7 @@ enum LegalText {
     (
       '',
       [
-        'Last updated: 31 December 2026',
+        'Last updated: 1 January 2027',
         'By using Lifestreak, you agree to these Terms.',
       ],
     ),
@@ -107,8 +110,8 @@ enum LegalText {
       'Lifestreak Pro',
       [
         'Lifestreak is free for up to 3 habits and 1 reminder. Lifestreak Pro '
-            'is a yearly subscription for unlimited habits, more reminders and '
-            'friends.',
+            'is a yearly subscription for unlimited habits, more reminders, '
+            'friends and exporting your habits.',
         '• You see the price before you buy. It is charged to your App Store '
             'or Google Play account.',
         '• It renews every year until you cancel. You can cancel in your App '

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../../core/day.dart';
+import '../challenges/challenge.dart';
 import '../habits/habit.dart';
 import '../habits/habits_controller.dart';
 import '../moments/marks.dart';
@@ -8,6 +9,7 @@ import '../moments/marks.dart';
 /// A round that has just begun, and some meaningful days.
 Future<void> addSampleMarks(MarksController marks, Day today) async {
   await marks.startRound(today - 4, 14);
+  await marks.startChallenge(Challenge(today - 9, 14, Goal.done, 90));
   for (final ago in const [3, 12, 26, 47, 71]) {
     await marks.toggleMeaningful(today - ago);
   }
@@ -22,7 +24,7 @@ HabitsState sampleHabits(Day today) {
     ('Read 20 pages', 'book', 33, .7),
     ('Meditate', 'leaf', 20, .6),
     ('Evening walk', 'walk', 6, .6),
-    ('No sugar', 'moon', 5, .45),
+    ('No sugar', 'heart', 5, .45),
     ('Cook dinner', 'pot', 9, .6),
   ];
   final created = today - 340;

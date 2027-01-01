@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show Rect;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/day.dart';
+import '../export/exporter.dart';
 import '../friends/friend.dart';
+import '../friends/friend_challenge.dart';
 import '../friends/friends_remote.dart';
 import '../habits/habits_controller.dart';
 import '../pro/shop.dart';
@@ -45,6 +48,13 @@ class PretendReminders implements ReminderService {
   Future<void> schedule(List<DateTime> times) async {}
 }
 
+/// The preview runs inside another page, which can't save files.
+class PretendExporter implements Exporter {
+  @override
+  Future<String?> give(String name, String text, Rect from) async =>
+      'The app hands you a spreadsheet here. This preview can’t save files.';
+}
+
 /// In the preview, friends arrive with the sample habits.
 String? pretendAccount(Ref ref) =>
     ref.watch(
@@ -59,10 +69,10 @@ String? pretendAccount(Ref ref) =>
 class PretendFriends implements FriendsRemote {
   PretendFriends(this._today) {
     final random = Random(4);
-    for (final (id, name, chance, streak) in const [
-      ('haziq', 'Haziq', .72, 19),
-      ('mei', 'Mei Lin', .6, 8),
-      ('nadia', 'Nadia', .66, 34),
+    for (final (id, name, chance, streak, title) in const [
+      ('haziq', 'Haziq', .72, 19, 'Athlete'),
+      ('mei', 'Mei Lin', .6, 8, ''),
+      ('nadia', 'Nadia', .66, 34, 'Steady One'),
     ]) {
       final done = [
         for (var ago = _days - 1; ago >= 0; ago--)
@@ -79,6 +89,7 @@ class PretendFriends implements FriendsRemote {
         streak: streak,
         best: streak + 12,
         lastActive: _today,
+        title: title,
       );
       _friends[Friend.pairOf('you', id)] = Friend(
         id: id,
@@ -87,6 +98,21 @@ class PretendFriends implements FriendsRemote {
         accepted: true,
         askedByMe: true,
         touched: '1',
+        challenge: switch (id) {
+          'haziq' => FriendChallenge(
+            contest: Contest.done,
+            length: 14,
+            by: 'you',
+            start: _today - 5,
+          ),
+          'mei' => const FriendChallenge(
+            contest: Contest.together,
+            length: 7,
+            target: 60,
+            by: 'mei',
+          ),
+          _ => null,
+        },
       );
     }
     Map<Day, Map<String, Tick>> ticks(int days, {required bool today}) => {
@@ -167,19 +193,35 @@ class PretendFriends implements FriendsRemote {
     }
   }
 
+  Friend _with(Friend f, {Snooze? snooze, FriendChallenge? challenge}) =>
+      Friend(
+        id: f.id,
+        pair: f.pair,
+        name: f.name,
+        accepted: true,
+        askedByMe: true,
+        touched: f.touched,
+        snoozeTo: snooze,
+        challenge: challenge,
+      );
+
   @override
-  Future<void> snooze(String me, String pair, Snooze snooze) async => _tell(
-    pair,
-    (f) => Friend(
-      id: f.id,
-      pair: f.pair,
-      name: f.name,
-      accepted: true,
-      askedByMe: true,
-      touched: f.touched,
-      snoozeTo: snooze,
-    ),
-  );
+  Future<void> snooze(String me, String pair, Snooze snooze) async =>
+      _tell(pair, (f) => _with(f, snooze: snooze, challenge: f.challenge));
+
+  /// Made-up friends say yes right away.
+  @override
+  Future<void> setChallenge(String pair, FriendChallenge? challenge) async =>
+      _tell(
+        pair,
+        (f) => _with(
+          f,
+          snooze: f.snoozeTo,
+          challenge: challenge?.start == null
+              ? challenge?.begin(_today)
+              : challenge,
+        ),
+      );
   @override
   Future<Totals?> totals(String person) async => _totals[person];
   @override

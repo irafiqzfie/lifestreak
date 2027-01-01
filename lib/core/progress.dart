@@ -22,7 +22,7 @@ class Progress implements DayCounts {
         if (day < start) start = day;
         if (day <= today) _counts[day] = (_counts[day] ?? 0) + 1;
       }
-      _starts.add(start);
+      _starts[entry.key] = start;
       if (_firstDay == null || start < _firstDay!) _firstDay = start;
     }
   }
@@ -30,11 +30,14 @@ class Progress implements DayCounts {
   final Day today;
   final Map<String, Set<Day>> _logs;
   final Map<Day, int> _counts = {};
-  final List<Day> _starts = [];
+  final Map<String, Day> _starts = {};
   Day? _firstDay;
 
   /// The day the first habit began, or null with no habits.
   Day? get firstDay => _firstDay;
+
+  /// The day the habit [id] began, or null if there's no such habit.
+  Day? startOf(String id) => _starts[id];
 
   /// Habits done on [day]. This is also the daily score.
   @override
@@ -42,7 +45,23 @@ class Progress implements DayCounts {
 
   /// Habits that existed on [day].
   @override
-  int totalOn(Day day) => _starts.where((start) => start <= day).length;
+  int totalOn(Day day) => _starts.values.where((start) => start <= day).length;
+
+  /// How many times a habit could have been done from [from] to [to].
+  int chances(Day from, Day to) {
+    var sum = 0;
+    for (final start in _starts.values) {
+      final first = start < from ? from : start;
+      if (first <= to) sum += to.number - first.number + 1;
+    }
+    return sum;
+  }
+
+  /// The part of all chances that was taken, or null without any.
+  double? rate(Day from, Day to) {
+    final all = chances(from, to);
+    return all == 0 ? null : score(from, to) / all;
+  }
 
   bool isPerfect(Day day) => doneOn(day) > 0 && doneOn(day) == totalOn(day);
 

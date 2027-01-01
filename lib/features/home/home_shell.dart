@@ -49,7 +49,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final news = ref.watch(
-      friendsProvider.select((s) => s.asking.length + s.offered.length),
+      friendsProvider.select(
+        (s) => s.asking.length + s.offered.length + s.challenging.length,
+      ),
     );
     final shadow = [
       BoxShadow(color: p.shadow, blurRadius: 32, offset: const Offset(0, 12)),
