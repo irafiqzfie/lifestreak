@@ -56,11 +56,14 @@ class HabitForm extends ConsumerStatefulWidget {
 class _HabitFormState extends ConsumerState<HabitForm> {
   late final _name = TextEditingController(text: widget.habit?.name);
   late String _icon = widget.habit?.icon ?? habitIcons.keys.first;
+  // An icon from further down has to be in sight when its habit is opened.
+  late bool _allIcons = habitIcons.keys.skip(firstIcons).contains(_icon);
   late String? _pair = widget.friend?.pair;
   late int _days = widget.habit?.plan.days ?? HabitPlan.all;
   late TimeOfDay? _remind = ref.read(habitRemindersProvider)[widget.habit?.id];
   bool _deleting = false, _refused = false;
   int _refusals = 0;
+  final _question = GlobalKey();
 
   @override
   void dispose() {
@@ -333,6 +336,59 @@ class _HabitFormState extends ConsumerState<HabitForm> {
     );
   }
 
+  /// Asks at the bottom of the page, and brings the whole question into sight.
+  Future<void> _askToDelete() async {
+    setState(() => _deleting = true);
+    final unfolding = motion(context, Pace.move);
+    if (unfolding > Duration.zero) await Future<void>.delayed(unfolding);
+    await WidgetsBinding.instance.endOfFrame;
+    final question = _question.currentContext;
+    if (!mounted || question == null || !question.mounted) return;
+    await Scrollable.ensureVisible(
+      question,
+      duration: unfolding,
+      curve: Pace.glide,
+      alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+    );
+  }
+
+  Widget _iconGrid(Iterable<MapEntry<String, (Ico, String)>> icons) {
+    final p = Palette.of(context);
+    return GridView.count(
+      crossAxisCount: 6,
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 8,
+      shrinkWrap: true,
+      padding: EdgeInsets.zero,
+      physics: const NeverScrollableScrollPhysics(),
+      children: [
+        for (final MapEntry(:key, value: (icon, label)) in icons)
+          Press(
+            label: '$label icon',
+            selected: key == _icon,
+            onTap: () {
+              if (key != _icon) Feel.choose();
+              setState(() => _icon = key);
+            },
+            child: AnimatedContainer(
+              duration: motion(context, Pace.move),
+              curve: Pace.glide,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: key == _icon ? p.button : p.surface,
+              ),
+              child: LineIcon(
+                icon,
+                size: 24,
+                color: key == _icon ? p.onButton : p.text,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = Palette.of(context);
@@ -399,38 +455,26 @@ class _HabitFormState extends ConsumerState<HabitForm> {
           ),
         ),
         const SizedBox(height: 20),
-        GridView.count(
-          crossAxisCount: 6,
-          mainAxisSpacing: 8,
-          crossAxisSpacing: 8,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            for (final MapEntry(:key, value: (icon, label))
-                in habitIcons.entries)
-              Press(
-                label: '$label icon',
-                selected: key == _icon,
-                onTap: () {
-                  if (key != _icon) Feel.choose();
-                  setState(() => _icon = key);
-                },
-                child: AnimatedContainer(
-                  duration: motion(context, Pace.move),
-                  curve: Pace.glide,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: key == _icon ? p.button : p.surface,
-                  ),
-                  child: LineIcon(
-                    icon,
-                    size: 24,
-                    color: key == _icon ? p.onButton : p.text,
+        _iconGrid(habitIcons.entries.take(firstIcons)),
+        Reveal(
+          child: _allIcons
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: _iconGrid(habitIcons.entries.skip(firstIcons)),
+                )
+              : null,
+        ),
+        Reveal(
+          child: _allIcons
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: SmallButton(
+                    'More icons',
+                    quiet: true,
+                    onTap: () => setState(() => _allIcons = true),
                   ),
                 ),
-              ),
-          ],
         ),
         // Someone's very first habits stay simple.
         if (widget.onCreate == null) ...[
@@ -520,11 +564,12 @@ class _HabitFormState extends ConsumerState<HabitForm> {
           ],
           const SizedBox(height: 8),
           AskFirst(
+            key: _question,
             asking: _deleting,
             button: BigButton(
               habit.partner == null ? 'Delete habit' : 'Stop sharing',
               quiet: true,
-              onTap: () => setState(() => _deleting = true),
+              onTap: _askToDelete,
             ),
             question: Panel(
               child: Column(
