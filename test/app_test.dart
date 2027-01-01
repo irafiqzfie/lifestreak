@@ -73,11 +73,12 @@ class FakeAccounts implements AccountService {
 
 class FakeReminders implements ReminderService {
   bool allowed = true;
-  var times = <DateTime>[];
+  var all = <Reminder>[];
+  List<DateTime> get times => [for (final reminder in all) reminder.at];
   @override
   Future<bool> allow() async => allowed;
   @override
-  Future<void> schedule(List<DateTime> times) async => this.times = times;
+  Future<void> schedule(List<Reminder> reminders) async => all = reminders;
 }
 
 class FakeShop implements Shop {

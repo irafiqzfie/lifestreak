@@ -16,6 +16,9 @@ Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` ma
 
 - **First steps:** a new person picks up to three habits, tries a tap that doesn't count, and can choose a reminder time. Nothing is saved until the last step. Signing in skips it.
 - **Today:** one tap marks a habit done, a second tap undoes it. Hold a habit to edit it.
+- **Days that count:** a habit counts every day, or on the days of the week picked for it. Other days are rest days: they never break a streak, lower a score or spoil a perfect day, and the heatmap leaves them blank when nothing was planned. Doing a habit on its rest day counts as usual. Changed days hold from today on.
+- **Pausing:** a paused habit counts on no day until it's started again. Its history stays and its streak waits. It still counts as one of the 3 free habits.
+- **Order:** drag habits into your own order, from Arrange on Today or from Settings.
 - **Heatmap:** last 90 days, week, month, quarter and year, in green or red to green, with a button on the card to swap. Pick a past day and use the pen to correct it.
 - **Streaks:** per habit and per day, with bronze, silver and gold at 7, 30 and 100 days.
 - **Rewards:** a full-screen moment once a day when every habit is done, a perfect week after seven of those, and a card on the day a streak badge is earned.
@@ -29,11 +32,11 @@ Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` ma
 - **Export:** a spreadsheet (CSV) with every day and every habit, from Settings. Comes with Pro.
 - **Meaningful days:** the star on the heatmap marks a day. Friends never see these.
 - **When a streak ends:** after three days or more, a card on Today opens a page to look back and close it, or to fill in a forgotten yesterday.
-- **Reminders:** a message at the times you choose, quiet once every habit is done. On iPhone and Android only.
+- **Reminders:** a message at the times you choose, quiet once every habit is done. A habit can also have a reminder of its own, which says its name and is quiet on its rest days and once it's done. Up to 6 a day for everything and 12 in all, kept on each device. On iPhone and Android only.
 - **Friends:** swap a code, say yes, and compare your day, week, month, quarter and year, or see every day on a full heatmap. Friends see daily totals, streaks and your name, never the names of your habits. Removing a friend also changes your code.
-- **Shared habits:** offer a new habit, or one you already have, to a friend, who can join or say no. A habit you already had keeps its history, which the friend can see. Either one's tick counts for both. If both ticked, undoing asks first and undoes both. Whoever stops sharing leaves the other a copy with its history.
+- **Shared habits:** offer a new habit, or one you already have, to a friend, who can join or say no. A habit you already had keeps its history, which the friend can see. Either one's tick counts for both. If both ticked, undoing asks first and undoes both. Rest days and pauses are each person's own. Whoever stops sharing leaves the other a copy with its history.
 - **Snooze:** one gentle reminder a day to a friend about an unfinished shared habit. It shows inside their app; there is no message on the lock screen, because that needs a server.
-- **Lifestreak Pro:** free for 3 habits and 1 reminder, without limits and with friends and exporting in the yearly plan. If Pro ends, nothing already there is taken away.
+- **Lifestreak Pro:** free for 3 habits and 1 reminder, without limits and with friends and exporting in the yearly plan. The free reminder can be a daily one or a habit's own. If Pro ends, nothing already there is taken away.
 - **Motion:** every kind of action moves in its own way, the same on every page. The list is at the top of `lib/core/motion.dart`. Nothing moves when the phone is set to reduce motion.
 - **Home Screen widgets (iPhone, iOS 17 or newer):** Today, in three sizes, with the half ring, the streak and habits to tick without opening the app. Heatmap, in two sizes, with the last weeks.
 - **Settings:** light, dark or system look, heatmap colours, first day of the week.
@@ -92,12 +95,14 @@ DEVELOPMENT_TEAM = YOURTEAMID
 - Sign in with Apple is written but not switched on or tried on an iPhone.
 - Snoozes on the lock screen.
 - Buying Pro and reminders on Android are written but not tried yet.
-- Reminders are planned up to 30 days ahead. Where clocks change in summer, they can be an hour off until the app is next opened.
+- Reminders are planned up to 30 days ahead, or 5 with 12 a day, as iPhones keep at most 64. Opening the app plans them again. Where clocks change in summer, they can be an hour off until the app is next opened.
 
 ## Where things are
 
 - `lib/core`: dates, scores and streaks, storage, colours, icons, shared pieces of the interface
 - `lib/features`: one folder for each part of the app
+- `lib/core/plan.dart`: on which days a habit counts, and since when. Kept with the marks, so syncing needed no new rules
+- `test/plan_test.dart`: rest days, pausing, order and a habit's own reminder
 - `test/extras_test.dart`: statistics, challenges, titles and exporting
 - `test/motion_test.dart`: how things move, and that they don't with reduced motion
 - `test/progress_test.dart`: the scoring and streak rules

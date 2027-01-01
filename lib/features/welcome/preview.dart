@@ -45,7 +45,7 @@ class PretendReminders implements ReminderService {
   @override
   Future<bool> allow() async => true;
   @override
-  Future<void> schedule(List<DateTime> times) async {}
+  Future<void> schedule(List<Reminder> reminders) async {}
 }
 
 /// The preview runs inside another page, which can't save files.

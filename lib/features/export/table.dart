@@ -4,7 +4,7 @@ import '../habits/habits_controller.dart';
 
 /// Every day since the first habit, as a table that any spreadsheet opens: a
 /// row for each day, and a column for each habit with 1 for done and 0 for not
-/// done. A habit's column is empty before it began.
+/// done. A habit's column is empty before it began and on its rest days.
 String habitTable(HabitsState state, Progress progress, Set<Day> meaningful) {
   final first = progress.firstDay;
   final rows = <List<Object>>[
@@ -25,7 +25,7 @@ String habitTable(HabitsState state, Progress progress, Set<Day> meaningful) {
           for (final habit in state.habits)
             state.isDone(habit.id, day)
                 ? 1
-                : progress.startOf(habit.id)! <= day
+                : progress.countsOn(habit.id, day)
                 ? 0
                 : '',
           progress.doneOn(day),

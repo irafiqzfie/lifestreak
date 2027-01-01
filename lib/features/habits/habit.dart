@@ -1,4 +1,5 @@
 import '../../core/day.dart';
+import '../../core/plan.dart';
 
 class Habit {
   const Habit({
@@ -7,6 +8,7 @@ class Habit {
     required this.icon,
     required this.created,
     this.partner,
+    this.plan = HabitPlan.everyDay,
   });
 
   final String id;
@@ -19,11 +21,17 @@ class Habit {
   /// The friend this habit is shared with, or null for a habit of my own.
   final String? partner;
 
-  Habit copyWith({String? name, String? icon}) => Habit(
+  /// The days it counts on. Kept apart from the habit itself, in `Marks`, so
+  /// it's only known to habits from `allHabitsProvider`.
+  final HabitPlan plan;
+
+  Habit copyWith({String? name, String? icon, HabitPlan? plan}) => Habit(
     id: id,
     name: name ?? this.name,
     icon: icon ?? this.icon,
     created: created,
+    partner: partner,
+    plan: plan ?? this.plan,
   );
 
   Map<String, Object> toJson() => {

@@ -61,7 +61,7 @@ class _FriendHeatPageState extends ConsumerState<FriendHeatPage> {
     final name = friends.nameOf(friend);
     final selected = _picked ?? today;
     String describe(DayCounts counts, Day day) => counts.totalOn(day) == 0
-        ? 'No habits yet'
+        ? 'No habits that day'
         : '${counts.doneOn(day)} of ${counts.totalOn(day)} habits';
 
     Widget person(String name, Widget avatar, DayCounts counts) =>

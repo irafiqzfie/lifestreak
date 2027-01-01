@@ -32,14 +32,15 @@ class MomentCard extends ConsumerWidget {
     if (progress.firstDay == null) return null;
     final today = progress.today;
 
-    if (progress.endedStreak case (:final from, :final to)
+    if (progress.endedStreak
+        case (:final from, :final to, :final days, missed: _)
         // Short or old ones, and those with a new streak on its way, just go.
-        when to.number - from.number >= 2 &&
+        when days >= 3 &&
             today - 30 <= to &&
             progress.dayStreak < 3 &&
             (marks.closedStreak == null || marks.closedStreak! < to)) {
       return _Card(
-        title: 'Your ${to.number - from.number + 1}-day streak ended',
+        title: 'Your $days-day streak ended',
         note: 'Take a moment to close it',
         onTap: () => StreakEndPage.open(context, from, to),
       );

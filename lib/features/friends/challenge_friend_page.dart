@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -43,8 +45,16 @@ class _ChallengeFriendPageState extends ConsumerState<ChallengeFriendPage>
     final theirs = friends.totals[widget.friend.id];
     final from = today - _length, to = today - 1;
     final before = mine.score(from, to) + (theirs?.score(from, to) ?? 0);
-    final each = mine.totalOn(today) + (theirs?.totalOn(to) ?? 0);
-    final most = _length * each.clamp(2, 1000);
+    // Their fullest day of the last week, as I don't know their rest days.
+    var each = 0;
+    for (var day = to - 6; day <= to; day += 1) {
+      each = math.max(each, theirs?.totalOn(day) ?? 0);
+    }
+    var most = _length * each;
+    for (var day = today; day < today + _length; day += 1) {
+      most += mine.plannedOn(day);
+    }
+    most = most.clamp(2 * _length, 1000 * _length);
     final half = (most * .5).ceil(), more = (before * 1.1).ceil();
     final target = (_target ?? (more > half ? more : half)).clamp(1, most);
     return SubPage(

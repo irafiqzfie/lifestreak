@@ -24,7 +24,8 @@ class StreakEndPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final progress = ref.watch(progressProvider);
     void close() => Navigator.of(context).pop();
-    if (progress.endedStreak?.to != to) {
+    final ended = progress.endedStreak;
+    if (ended?.to != to) {
       // The missed day was filled in after all.
       return SubPage(
         title: 'Your streak',
@@ -42,7 +43,7 @@ class StreakEndPage extends ConsumerWidget {
         ],
       );
     }
-    final length = to.number - from.number + 1;
+    final length = ended!.days, missed = ended.missed;
     final badge = streakBadges.where((b) => length >= b.$2).lastOrNull;
     return SubPage(
       title: 'A streak ended',
@@ -82,11 +83,12 @@ class StreakEndPage extends ConsumerWidget {
           },
         ),
         // Filling in one day only helps when that is all that was missed.
-        if (progress.today.number - to.number == 2)
+        if (missed.length == 1 && progress.today - 7 <= missed.single)
           BigButton(
-            'I just forgot to tick yesterday',
+            'I just forgot to tick '
+            '${missed.single == progress.today - 1 ? 'yesterday' : weekdayNames[missed.single.weekday - 1]}',
             quiet: true,
-            onTap: () => DayPage.open(context, to + 1),
+            onTap: () => DayPage.open(context, missed.single),
           ),
       ],
     );

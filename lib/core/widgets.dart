@@ -407,34 +407,38 @@ class SubPage extends StatelessWidget {
               16,
               28 + MediaQuery.paddingOf(context).bottom,
             ),
-            children: [
-              Row(
-                children: [
-                  RoundButton(
-                    icon: Ico.back,
-                    label: 'Back',
-                    onTap: () => Navigator.of(context).pop(),
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      container: true,
-                      header: true,
-                      child: Text(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: display(19),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                ],
-              ),
-              const SizedBox(height: 16),
-              ...children,
-            ],
+            children: [SubPageHead(title), ...children],
           ),
         ),
       ),
+    ),
+  );
+}
+
+/// The back button and title of a [SubPage].
+class SubPageHead extends StatelessWidget {
+  const SubPageHead(this.title, {super.key});
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Row(
+      children: [
+        RoundButton(
+          icon: Ico.back,
+          label: 'Back',
+          onTap: () => Navigator.of(context).pop(),
+        ),
+        Expanded(
+          child: Semantics(
+            container: true,
+            header: true,
+            child: Text(title, textAlign: TextAlign.center, style: display(19)),
+          ),
+        ),
+        const SizedBox(width: 48),
+      ],
     ),
   );
 }

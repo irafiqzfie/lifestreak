@@ -70,7 +70,7 @@ List<Stretch> stretches(StatSpan span, Day from, Day to) {
 }
 
 /// How each weekday went, 1 for Monday through 7 for Sunday. Null for a
-/// weekday that hasn't been.
+/// weekday that hasn't been, or was always a rest day.
 Map<int, double?> weekdayRates(Progress progress, Day from, Day to) {
   final done = List.filled(8, 0), all = List.filled(8, 0);
   for (var day = from; day <= to; day += 1) {
@@ -85,9 +85,12 @@ Map<int, double?> weekdayRates(Progress progress, Day from, Day to) {
 /// The best and the hardest weekday, or null when they're too close, or there
 /// were too few weeks, to say.
 ({int best, int hardest})? weekdayExtremes(Map<int, double?> rates, int days) {
-  if (days < 21 || rates.values.contains(null)) return null;
-  final sorted = rates.entries.toList()
-    ..sort((a, b) => b.value!.compareTo(a.value!));
+  final sorted = [
+    for (final entry in rates.entries)
+      if (entry.value != null) entry,
+  ];
+  if (days < 21 || sorted.length < 2) return null;
+  sorted.sort((a, b) => b.value!.compareTo(a.value!));
   if (sorted.first.value! - sorted.last.value! < .1) return null;
   return (best: sorted.first.key, hardest: sorted.last.key);
 }

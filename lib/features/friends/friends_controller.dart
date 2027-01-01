@@ -7,10 +7,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
 import '../../core/day.dart';
+import '../../core/plan.dart';
 import '../../core/store.dart';
 import '../account/account_service.dart';
 import '../habits/habit.dart';
 import '../habits/habits_controller.dart';
+import '../moments/marks.dart';
 import '../sync/sync_controller.dart';
 import '../titles/titles.dart';
 import 'friend.dart';
@@ -275,14 +277,21 @@ class FriendsController extends Notifier<FriendsState> {
       's_${ref.read(nowProvider)().microsecondsSinceEpoch}'
       '_${Random().nextInt(1 << 30)}';
 
-  Future<void> share(
+  /// Offers [friend] a new habit, and gives back its id. It counts on [days]
+  /// for me; the friend picks their own.
+  Future<String> share(
     Friend friend, {
     required String name,
     required String icon,
-  }) {
-    return _change(
+    int days = HabitPlan.all,
+  }) async {
+    final id = _newId();
+    final plan = ref
+        .read(marksProvider.notifier)
+        .setPlan(id, HabitPlan.of(days));
+    await _change(
       SharedHabit(
-        id: _newId(),
+        id: id,
         pair: friend.pair,
         name: name.trim(),
         icon: icon,
@@ -291,11 +300,14 @@ class FriendsController extends Notifier<FriendsState> {
         changedAt: _now,
       ),
     );
+    await plan;
+    return id;
   }
 
   /// Shares a habit of my own from now on, with the days it was done. It keeps
-  /// its streak, and comes back to me if the friend says no.
-  Future<void> shareMine(
+  /// its streak, and comes back to me if the friend says no. Gives back its
+  /// new id.
+  Future<String> shareMine(
     Friend friend,
     Habit habit, {
     required String name,
@@ -303,10 +315,12 @@ class FriendsController extends Notifier<FriendsState> {
   }) async {
     final days = ref.read(habitsProvider).logs[habit.id] ?? const <Day>{};
     final at = _now;
+    // A new id, as the account never takes a deleted one back.
+    final id = _newId();
+    final moved = ref.read(marksProvider.notifier).replaceHabit(habit.id, id);
     await _change(
       SharedHabit(
-        // A new id, as the account never takes a deleted one back.
-        id: _newId(),
+        id: id,
         pair: friend.pair,
         name: name.trim(),
         icon: icon,
@@ -320,7 +334,9 @@ class FriendsController extends Notifier<FriendsState> {
       days: days,
     );
     // Only once the shared one is saved, so nothing can get lost.
+    await moved;
     await ref.read(habitsProvider.notifier).delete(habit.id);
+    return id;
   }
 
   Future<void> join(String id) {
@@ -343,8 +359,10 @@ class FriendsController extends Notifier<FriendsState> {
 
   /// Stops sharing, or says no to a habit someone offered. The friend keeps
   /// it, with its history, as a habit of their own.
-  Future<void> leave(String id) =>
-      _change(state.shared[id]!.copyWith(leftBy: state.me));
+  Future<void> leave(String id) async {
+    await _change(state.shared[id]!.copyWith(leftBy: state.me));
+    await ref.read(marksProvider.notifier).forgetHabit(id);
+  }
 
   Future<void> leaveAll() async {
     for (final habit in state.mine.toList()) {

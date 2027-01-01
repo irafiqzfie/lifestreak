@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifestreak/core/clock.dart';
 import 'package:lifestreak/core/day.dart';
+import 'package:lifestreak/core/plan.dart';
 import 'package:lifestreak/core/store.dart';
 import 'package:lifestreak/features/account/account_service.dart';
+import 'package:lifestreak/features/habits/habit.dart';
 import 'package:lifestreak/features/habits/habits_controller.dart';
 import 'package:lifestreak/features/moments/marks.dart';
 import 'package:lifestreak/features/sync/journal.dart';
@@ -192,6 +194,29 @@ void main() {
     expect(tablet.names, unorderedEquals(['Read', 'Run']));
     expect(tablet.done('Read'), isTrue);
     expect([phone.status, tablet.status], everyElement(SyncStatus.synced));
+  });
+
+  test('days, pauses and the order reach the other device', () async {
+    final (phone, tablet) = await pair();
+    now = now.add(const Duration(seconds: 1));
+    final run = await phone.habits.add(name: 'Run', icon: 'run', days: 21);
+    final read = phone.id('Read');
+    await phone.moments.setPlan(read, HabitPlan.everyDay.pausedFrom(today));
+    await phone.moments.setOrder([run, read]);
+    await phone.sync();
+    await tablet.sync();
+    List<Habit> all() => tablet.box.read(allHabitsProvider).habits;
+    expect([for (final habit in all()) habit.name], ['Run', 'Read']);
+    expect(all().first.plan.days, 21);
+    expect(all().last.plan.isPaused, isTrue);
+
+    now = now.add(const Duration(minutes: 1));
+    await tablet.moments.setPlan(read, HabitPlan.everyDay);
+    await tablet.habits.delete(run);
+    await tablet.sync();
+    await phone.sync();
+    expect(phone.names, ['Read']);
+    expect(phone.marks.plans, isEmpty);
   });
 
   test('ticks, undos and edits travel both ways and survive closing', () async {

@@ -203,7 +203,8 @@ class HeatGrid extends StatelessWidget {
 String describeDay(Progress progress, Day day) {
   final done = progress.doneOn(day), total = progress.totalOn(day);
   if (progress.firstDay == null) return 'No habits yet';
-  if (total == 0) return 'Before your first habit';
+  if (day < progress.firstDay!) return 'Before your first habit';
+  if (total == 0) return 'Rest day';
   return progress.isPerfect(day)
       ? 'Perfect day, $done of $total'
       : '$done of $total habits';

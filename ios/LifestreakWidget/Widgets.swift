@@ -91,7 +91,7 @@ struct TodayView: View {
       if view.habits.isEmpty {
         VStack(spacing: 10) {
           Dial(view: view, look: look).frame(maxWidth: 130)
-          Text("Add your first habit").font(.words(14)).foregroundStyle(look.text)
+          Text(view.isRest ? "Rest day" : "Add your first habit").font(.words(14)).foregroundStyle(look.text)
         }
       } else {
         switch family {

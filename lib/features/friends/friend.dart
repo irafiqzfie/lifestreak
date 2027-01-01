@@ -250,10 +250,6 @@ class Totals implements DayCounts {
     final today = progress.today;
     final year = Day.of(today.year, 1, 1), quarter = today - 97;
     final from = year < quarter ? year : quarter;
-    Day? lastActive;
-    for (var day = today; from <= day && lastActive == null; day -= 1) {
-      if (progress.doneOn(day) > 0) lastActive = day;
-    }
     return Totals(
       name: name,
       from: from,
@@ -261,7 +257,7 @@ class Totals implements DayCounts {
       total: [for (var d = from; d <= today; d += 1) progress.totalOn(d)],
       streak: progress.dayStreak,
       best: progress.bestDayStreak,
-      lastActive: lastActive,
+      lastActive: progress.lastKept,
       title: title,
     );
   }
@@ -271,6 +267,8 @@ class Totals implements DayCounts {
   final Day from;
   final List<int> done, total;
   final int streak, best;
+
+  /// The last day something was done, or a rest day after it.
   final Day? lastActive;
 
   @override
