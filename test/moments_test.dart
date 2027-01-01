@@ -36,11 +36,12 @@ void main() {
     expect(progress([]).endedStreak, isNull);
     expect(progress(days(0, 5)).endedStreak, isNull);
     expect(progress(days(1, 5)).endedStreak, isNull); // today isn't over
-    expect(progress(days(2, 5)).endedStreak, (from: today - 5, to: today - 2));
-    expect(progress([0, ...days(4, 9), ...days(20, 30)]).endedStreak, (
-      from: today - 9,
-      to: today - 4,
-    ));
+    var ended = progress(days(2, 5)).endedStreak!;
+    expect((ended.from, ended.to, ended.days), (today - 5, today - 2, 4));
+    expect(ended.missed, [today - 1]);
+    ended = progress([0, ...days(4, 9), ...days(20, 30)]).endedStreak!;
+    expect((ended.from, ended.to, ended.days), (today - 9, today - 4, 6));
+    expect(ended.missed, [today - 1, today - 2, today - 3]);
   });
 
   test('one message a day, only after a tick', () {

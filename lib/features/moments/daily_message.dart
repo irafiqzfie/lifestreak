@@ -8,7 +8,9 @@ String? dailyMessage(Progress progress) {
   if (progress.activeDays(progress.firstDay!, today - 1) == 0) {
     return 'That’s a start. Well done.';
   }
-  final lines = progress.doneOn(today - 1) > 0 ? _lines : _backLines;
+  // A rest day isn't a missed one.
+  final back = progress.doneOn(today - 1) == 0 && !progress.isRest(today - 1);
+  final lines = back ? _backLines : _lines;
   return lines[today.number % lines.length];
 }
 

@@ -32,7 +32,7 @@ enum Shelf {
 
   static var heldUntil: Date { store?.object(forKey: "heldUntil") as? Date ?? .distantPast }
 
-  /// Today's reminders, put aside once every habit is done.
+  /// Today's reminders that were put aside because what they're about is done.
   static var reminders: [Data]? {
     get { store?.array(forKey: "reminders") as? [Data] }
     set { store?.set(newValue, forKey: "reminders") }

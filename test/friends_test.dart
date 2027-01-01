@@ -14,6 +14,7 @@ import 'package:lifestreak/features/habits/habits_controller.dart';
 import 'package:lifestreak/features/home_widget/widget_controller.dart';
 import 'package:lifestreak/features/home_widget/widget_service.dart';
 import 'package:lifestreak/features/pro/shop.dart';
+import 'package:lifestreak/features/moments/marks.dart';
 import 'package:lifestreak/features/sync/sync_controller.dart';
 import 'package:lifestreak/features/sync/sync_remote.dart';
 import 'package:lifestreak/main.dart';
@@ -454,6 +455,48 @@ void main() {
     await ana.settle();
     expect(ana.own, ['Read together']);
     expect(streak(), 3);
+  });
+
+  test('sharing a habit keeps its days and place, and only for me', () async {
+    final (ana, ben) = await pair();
+    final own = ana.box.read(habitsProvider.notifier);
+    final gym = await own.add(name: 'Gym', icon: 'run', days: 1 + 4 + 16);
+    now = now.add(const Duration(seconds: 1));
+    final read = await own.add(name: 'Read', icon: 'book');
+    await ana.box.read(marksProvider.notifier).setOrder([read, gym]);
+    expect(ana.names, ['Read', 'Gym']);
+    await ana.friends.shareMine(
+      ana.state.accepted.single,
+      ana.all.habits.first,
+      name: 'Read',
+      icon: 'book',
+    );
+    await ana.friends.shareMine(
+      ana.state.accepted.single,
+      ana.all.habits.last,
+      name: 'Gym',
+      icon: 'run',
+    );
+    expect(ana.own, isEmpty);
+    expect(ana.names, ['Read', 'Gym']);
+    expect(ana.all.habits.last.plan.days, 1 + 4 + 16);
+    await ana.settle();
+    await ben.settle();
+    await ben.friends.join(ana.id('Gym'));
+    await ben.settle();
+    expect(ben.all.habits.single.plan.days, 127);
+
+    // A friend's rest days don't make the streak look over.
+    final box = ana.box;
+    await ana.friends.leave(ana.id('Read'));
+    await ana.tap('Gym');
+    now = now.add(const Duration(days: 2));
+    box.invalidate(todayProvider);
+    await ana.settle();
+    await ben.friends.refresh();
+    await ben.settle();
+    final seen = ben.state.totals['ana']!;
+    expect(seen.streakOn(today + 2), 1);
   });
 
   test('a habit of my own comes back when the friend says no', () async {

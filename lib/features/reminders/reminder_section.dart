@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../habits/habit_form.dart';
+import '../habits/habits_controller.dart';
 import '../pro/pro_controller.dart';
 import '../pro/pro_page.dart';
 import 'reminder_controller.dart';
@@ -50,6 +52,8 @@ class _ReminderSectionState extends ConsumerState<ReminderSection> {
     const height = BoxConstraints(minHeight: 56);
     final p = Palette.of(context);
     final times = ref.watch(remindersProvider);
+    final own = ref.watch(habitRemindersProvider);
+    final habits = ref.watch(allHabitsProvider).habits;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -105,7 +109,10 @@ class _ReminderSectionState extends ConsumerState<ReminderSection> {
                 ],
               ),
               Reveal(
-                child: times.length >= RemindersController.most
+                child:
+                    times.length >= RemindersController.most ||
+                        ref.watch(reminderCountProvider) >=
+                            RemindersController.mostInAll
                     ? null
                     : Press(
                         label: 'Add a reminder',
@@ -132,6 +139,31 @@ class _ReminderSectionState extends ConsumerState<ReminderSection> {
                         ),
                       ),
               ),
+              for (final habit in habits)
+                if (own[habit.id] case final time?)
+                  Press(
+                    label: '${habit.name} at ${time.format(context)}, change',
+                    onTap: () => HabitForm.open(context, habit: habit),
+                    child: ConstrainedBox(
+                      constraints: height,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${habit.name} at ${time.format(context)}',
+                              style: strong,
+                            ),
+                          ),
+                          SizedBox(
+                            width: 44,
+                            child: Center(
+                              child: LineIcon(Ico.go, size: 20, color: p.muted),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
               Notice(
                 _refused
                     ? 'Your phone isn’t letting Lifestreak send reminders. '
@@ -143,11 +175,16 @@ class _ReminderSectionState extends ConsumerState<ReminderSection> {
                 align: TextAlign.start,
               ),
               Reveal(
-                child: _refused || times.isEmpty
+                child: _refused
                     ? null
-                    : const Padding(
-                        padding: EdgeInsets.only(bottom: 14),
-                        child: Muted('Quiet once all your habits are done.'),
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Muted(
+                          times.isEmpty
+                              ? 'A habit can also have a reminder of its own. '
+                                    'Hold it on Today to set one.'
+                              : 'Quiet once all your habits are done.',
+                        ),
                       ),
               ),
             ],

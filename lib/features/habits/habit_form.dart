@@ -1,14 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/clock.dart';
+import '../../core/day.dart';
 import '../../core/icons.dart';
+import '../../core/plan.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../friends/avatar.dart';
 import '../friends/friend.dart';
 import '../friends/friends_controller.dart';
+import '../moments/marks.dart';
 import '../pro/pro_controller.dart';
 import '../pro/pro_page.dart';
+import '../reminders/reminder_controller.dart';
+import '../reminders/reminder_service.dart';
+import '../settings/settings_controller.dart';
 import 'habit.dart';
 import 'habits_controller.dart';
 
@@ -50,7 +57,10 @@ class _HabitFormState extends ConsumerState<HabitForm> {
   late final _name = TextEditingController(text: widget.habit?.name);
   late String _icon = widget.habit?.icon ?? habitIcons.keys.first;
   late String? _pair = widget.friend?.pair;
-  bool _deleting = false;
+  late int _days = widget.habit?.plan.days ?? HabitPlan.all;
+  late TimeOfDay? _remind = ref.read(habitRemindersProvider)[widget.habit?.id];
+  bool _deleting = false, _refused = false;
+  int _refusals = 0;
 
   @override
   void dispose() {
@@ -58,7 +68,8 @@ class _HabitFormState extends ConsumerState<HabitForm> {
     super.dispose();
   }
 
-  void _save() {
+  /// Saves, and pauses the habit or starts it again when [pause] is given.
+  Future<void> _save({bool? pause}) async {
     final name = _name.text.trim();
     if (name.isEmpty) return;
     if (widget.onCreate case final create?) {
@@ -68,26 +79,226 @@ class _HabitFormState extends ConsumerState<HabitForm> {
     }
     final habits = ref.read(habitsProvider.notifier);
     final friends = ref.read(friendsProvider.notifier);
+    final marks = ref.read(marksProvider.notifier);
+    final reminders = ref.read(habitRemindersProvider.notifier);
+    final today = ref.read(todayProvider);
     // Read again, as the friendship may have ended while this page was open.
     final friend = ref
         .read(friendsProvider)
         .accepted
         .where((friend) => friend.pair == _pair)
         .firstOrNull;
+    Navigator.of(context).pop();
+    final String id;
     if (widget.habit case final habit?) {
+      var plan = habit.plan;
+      if (_days != plan.days) {
+        // On its first day there is no past to keep as it was.
+        plan = habit.created == today && !plan.isPaused
+            ? HabitPlan.of(_days)
+            : plan.withDays(_days, today);
+      }
+      if (pause != null) {
+        plan = pause ? plan.pausedFrom(today) : plan.resumedFrom(today);
+      }
+      await marks.setPlan(habit.id, plan);
       if (habit.partner != null) {
-        friends.edit(habit.id, name: name, icon: _icon);
+        await friends.edit(habit.id, name: name, icon: _icon);
+        id = habit.id;
       } else if (friend != null) {
-        friends.shareMine(friend, habit, name: name, icon: _icon);
+        id = await friends.shareMine(friend, habit, name: name, icon: _icon);
       } else {
-        habits.edit(habit.id, name: name, icon: _icon);
+        await habits.edit(habit.id, name: name, icon: _icon);
+        id = habit.id;
       }
     } else if (friend != null) {
-      friends.share(friend, name: name, icon: _icon);
+      id = await friends.share(friend, name: name, icon: _icon, days: _days);
     } else {
-      habits.add(name: name, icon: _icon);
+      id = await habits.add(name: name, icon: _icon, days: _days);
     }
-    Navigator.of(context).pop();
+    await reminders.set(id, _remind);
+  }
+
+  void _pickDay(int weekday) {
+    final days = _days ^ HabitPlan.bit(weekday);
+    // A habit without any day would never come up. Pausing is for that.
+    if (days == 0) return Feel.mistake();
+    Feel.choose();
+    setState(() => _days = days);
+  }
+
+  Widget _daysRow() {
+    final p = Palette.of(context);
+    final sunday = ref.watch(
+      settingsProvider.select((s) => s.weekStartsSunday),
+    );
+    return Row(
+      children: [
+        for (var i = 0; i < 7; i++)
+          if (sunday ? (i + 6) % 7 + 1 : i + 1 case final weekday)
+            Expanded(
+              child: Press(
+                label: weekdayNames[weekday - 1],
+                checked: _days & HabitPlan.bit(weekday) != 0,
+                onTap: () => _pickDay(weekday),
+                child: Center(
+                  child: Marked(
+                    on: _days & HabitPlan.bit(weekday) != 0,
+                    builder: (context, fill, _) => Container(
+                      width: 44,
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: p.surface,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Transform.scale(
+                            scale: fill.clamp(0, 1),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: p.button,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const SizedBox.square(dimension: 44),
+                            ),
+                          ),
+                          Text(
+                            weekdayNames[weekday - 1].substring(0, 1),
+                            textScaler: TextScaler.noScaling,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Color.lerp(
+                                p.muted,
+                                p.onButton,
+                                fill.clamp(0, 1),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Future<void> _pickTime() async {
+    final had = ref.read(habitRemindersProvider)[widget.habit?.id] != null;
+    if (_remind == null && !had && !ref.read(canAddReminderProvider)) {
+      return ProPage.open(context);
+    }
+    final time = await showTimePicker(
+      context: context,
+      initialTime: _remind ?? const TimeOfDay(hour: 20, minute: 0),
+    );
+    if (time == null || !mounted) return;
+    var allowed = false;
+    try {
+      allowed = await ref.read(reminderServiceProvider)!.allow();
+    } catch (error) {
+      debugPrint('Reminders could not be allowed: $error');
+    }
+    if (!mounted) return;
+    setState(() {
+      _refused = !allowed;
+      if (allowed) _remind = time;
+      if (_refused) _refusals++;
+    });
+  }
+
+  Widget _reminder() {
+    const strong = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
+    final had = ref.watch(habitRemindersProvider)[widget.habit?.id] != null;
+    final full =
+        !had &&
+        ref.watch(reminderCountProvider) >= RemindersController.mostInAll;
+    final time = _remind?.format(context);
+    return Panel(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (full)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Muted(
+                'You have ${RemindersController.mostInAll} reminders, which '
+                'is the most there can be.',
+              ),
+            )
+          else
+            Row(
+              children: [
+                Expanded(
+                  child: Press(
+                    label: time == null
+                        ? 'Remind me of this'
+                        : 'Reminder at $time, change',
+                    onTap: _pickTime,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 56),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Rolling(
+                          time == null ? 'Remind me of this' : 'At $time',
+                          align: Alignment.centerLeft,
+                          style: strong,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                Press(
+                  label: time == null ? 'Add a time' : 'Remove the reminder',
+                  onTap: time == null
+                      ? _pickTime
+                      : () {
+                          Feel.remove();
+                          setState(() => _remind = null);
+                        },
+                  child: SizedBox(
+                    width: 44,
+                    height: 56,
+                    child: Center(
+                      child: LineIcon(
+                        time == null ? Ico.plus : Ico.close,
+                        size: 20,
+                        weight: time == null ? 2.4 : 1.9,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          Notice(
+            _refused
+                ? 'Your phone isn’t letting Lifestreak send reminders. Allow '
+                      'notifications in the phone’s settings, then try again.'
+                : null,
+            problems: _refusals,
+            padding: const EdgeInsets.only(bottom: 14),
+            align: TextAlign.start,
+          ),
+          Reveal(
+            child: _remind == null
+                ? null
+                : const Padding(
+                    padding: EdgeInsets.only(bottom: 14),
+                    child: Muted(
+                      'The message says the habit’s name. Quiet on rest days '
+                      'and once it’s done.',
+                    ),
+                  ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _who(String? pair, String name, List<Widget> faces) {
@@ -126,11 +337,37 @@ class _HabitFormState extends ConsumerState<HabitForm> {
   Widget build(BuildContext context) {
     final p = Palette.of(context);
     final isNew = widget.habit == null;
+    final plan = widget.habit?.plan ?? HabitPlan.everyDay;
     final friends = ref.watch(friendsProvider);
     final mine = friends.profile?.name ?? 'You';
     return SubPage(
       title: isNew ? 'New habit' : 'Edit habit',
       children: [
+        if (plan.pausedSince case final since?)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Panel(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text('Paused since ${since.short}', style: display(18)),
+                  const SizedBox(height: 2),
+                  const Muted(
+                    'Its streak and history are waiting for you.',
+                    size: 15,
+                  ),
+                  const SizedBox(height: 14),
+                  SmallButton(
+                    'Start again',
+                    onTap: () {
+                      Feel.mark();
+                      _save(pause: false);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
         const Padding(
           padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Muted('What will you do?', size: 15),
@@ -195,6 +432,30 @@ class _HabitFormState extends ConsumerState<HabitForm> {
               ),
           ],
         ),
+        // Someone's very first habits stay simple.
+        if (widget.onCreate == null) ...[
+          const SectionTitle('Which days?'),
+          _daysRow(),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Rolling(
+              '${describeDays(_days)}'
+              '${_days == HabitPlan.all ? '' : '. Rest days never break a streak.'}',
+              align: Alignment.centerLeft,
+              style: TextStyle(fontSize: 14, color: p.muted),
+            ),
+          ),
+          if (widget.habit?.partner case final partner?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+              child: Muted('These are your days. $partner picks their own.'),
+            ),
+          if (ref.watch(reminderServiceProvider) != null) ...[
+            const SectionTitle('Reminder'),
+            _reminder(),
+          ],
+        ],
         if (widget.habit?.partner == null &&
             friends.active &&
             friends.accepted.isNotEmpty) ...[
@@ -242,6 +503,21 @@ class _HabitFormState extends ConsumerState<HabitForm> {
           ),
         ),
         if (widget.habit case final habit?) ...[
+          if (!plan.isPaused) ...[
+            const SizedBox(height: 8),
+            BigButton(
+              'Pause habit',
+              quiet: true,
+              onTap: () {
+                Feel.choose();
+                _save(pause: true);
+              },
+            ),
+            const Muted(
+              'A pause keeps its history and its streak.',
+              align: TextAlign.center,
+            ),
+          ],
           const SizedBox(height: 8),
           AskFirst(
             asking: _deleting,

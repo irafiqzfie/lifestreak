@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/clock.dart';
+import '../../core/day.dart';
 import '../../core/icons.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -16,6 +17,7 @@ import 'habit.dart';
 import 'habit_form.dart';
 import 'habit_tile.dart';
 import 'habits_controller.dart';
+import 'habits_page.dart';
 import 'perfect_day_page.dart';
 
 class TodayPage extends ConsumerWidget {
@@ -26,7 +28,15 @@ class TodayPage extends ConsumerWidget {
     final today = ref.watch(todayProvider);
     final state = ref.watch(allHabitsProvider);
     final progress = ref.watch(progressProvider);
-    final habits = state.habits;
+    final any = state.habits.isNotEmpty;
+    final habits = [
+      for (final habit in state.habits)
+        if (state.isOn(habit, today)) habit,
+    ];
+    final resting = [
+      for (final habit in state.habits)
+        if (!state.isOn(habit, today)) habit,
+    ];
     final done = [for (final habit in habits) state.isDone(habit.id, today)];
     final n = done.where((d) => d).length;
     final left = habits.length - n;
@@ -50,8 +60,11 @@ class TodayPage extends ConsumerWidget {
           ),
           done: n,
           total: habits.length,
-          message: habits.isEmpty
+          any: any,
+          message: !any
               ? 'Nothing here yet'
+              : habits.isEmpty
+              ? 'Rest day'
               : n == 0
               ? 'Tap one to start'
               : left == 0
@@ -63,9 +76,11 @@ class TodayPage extends ConsumerWidget {
         const SizedBox(height: 14),
         const MomentCard(),
         Swap(
-          id: habits.isEmpty,
-          child: habits.isEmpty
+          id: (any, habits.isEmpty),
+          child: !any
               ? const _FirstHabit()
+              : habits.isEmpty
+              ? const _DayOff()
               : Panel(
                   padding: const EdgeInsets.fromLTRB(18, 5, 14, 5),
                   child: LiveColumn(
@@ -87,9 +102,17 @@ class TodayPage extends ConsumerWidget {
                   ),
                 ),
         ),
+        Reveal(
+          child: resting.isEmpty
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: _Resting(habits: resting, today: today),
+                ),
+        ),
         // Below the list, so the habits never move under a finger.
         Swap(
-          id: message ?? habits.isEmpty,
+          id: message ?? any,
           child: message != null
               ? Padding(
                   padding: const EdgeInsets.only(top: 14),
@@ -104,7 +127,7 @@ class TodayPage extends ConsumerWidget {
                   ),
                 )
               // Makes way for the message, which would otherwise sit too low.
-              : habits.isNotEmpty
+              : any
               ? const Padding(
                   padding: EdgeInsets.only(top: 12),
                   child: Muted(
@@ -114,6 +137,30 @@ class TodayPage extends ConsumerWidget {
                 )
               : const SizedBox.shrink(),
         ),
+        if (state.habits.length > 1)
+          Center(
+            child: Press(
+              label: 'Arrange your habits',
+              onTap: () => HabitsPage.open(context),
+              child: const SizedBox(
+                height: 44,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    LineIcon(Ico.drag, size: 18, weight: 2.4),
+                    SizedBox(width: 6),
+                    Text(
+                      'Arrange',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         const RoundCard(),
         const ChallengeCard(),
         Reveal(
@@ -196,12 +243,16 @@ class _Summary extends StatelessWidget {
     required this.dial,
     required this.done,
     required this.total,
+    required this.any,
     required this.message,
     required this.week,
     required this.streak,
   });
   final Widget dial;
   final int done, total, week, streak;
+
+  /// Whether there are any habits at all.
+  final bool any;
   final String message;
 
   @override
@@ -282,7 +333,7 @@ class _Summary extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             figure(week, 'last 7 days'),
-            if (total > 0)
+            if (any)
               Expanded(
                 flex: 3,
                 child: Press(
@@ -466,6 +517,123 @@ class _TickPainter extends CustomPainter {
   @override
   bool shouldRepaint(_TickPainter old) =>
       old.fill != fill || old.burst != burst || old.ring != ring;
+}
+
+/// In place of the list when nothing counts today.
+class _DayOff extends StatelessWidget {
+  const _DayOff();
+
+  @override
+  Widget build(BuildContext context) => Panel(
+    child: Column(
+      children: [
+        Text('A day off', style: display(20)),
+        const SizedBox(height: 2),
+        const Muted(
+          'Nothing is planned today. Your streak is safe.',
+          align: TextAlign.center,
+          size: 15,
+        ),
+      ],
+    ),
+  );
+}
+
+/// The habits that don't count today, folded away. They can be ticked all the
+/// same. Paused ones open their form instead.
+class _Resting extends ConsumerStatefulWidget {
+  const _Resting({required this.habits, required this.today});
+  final List<Habit> habits;
+  final Day today;
+
+  @override
+  ConsumerState<_Resting> createState() => _RestingState();
+}
+
+class _RestingState extends ConsumerState<_Resting> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Palette.of(context).muted;
+    final n = widget.habits.length;
+    return Panel(
+      padding: const EdgeInsets.fromLTRB(18, 2, 14, 2),
+      child: Column(
+        children: [
+          Semantics(
+            expanded: _open,
+            child: Press(
+              label: '$n resting today',
+              onTap: () => setState(() => _open = !_open),
+              child: SizedBox(
+                height: 52,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Rolling(
+                        '$n resting today',
+                        value: n,
+                        align: Alignment.centerLeft,
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: muted,
+                        ),
+                      ),
+                    ),
+                    AnimatedRotation(
+                      turns: _open ? .5 : 0,
+                      duration: motion(context, Pace.move),
+                      curve: Pace.glide,
+                      child: LineIcon(Ico.down, size: 20, color: muted),
+                    ),
+                    const SizedBox(width: 9),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Reveal(
+            child: !_open
+                ? null
+                : LiveColumn(
+                    children: [
+                      for (final habit in widget.habits)
+                        habit.plan.isPaused
+                            ? HabitLink(
+                                key: ValueKey(habit.id),
+                                habit: habit,
+                                note: 'Paused',
+                                onTap: () =>
+                                    HabitForm.open(context, habit: habit),
+                              )
+                            : HabitTile(
+                                key: ValueKey(habit.id),
+                                habit: habit,
+                                day: widget.today,
+                                done: false,
+                                resting: switch (habit.plan.nextAfter(
+                                  widget.today,
+                                )) {
+                                  null => 'Rest day',
+                                  final next when next == widget.today + 1 =>
+                                    'Next tomorrow',
+                                  final next =>
+                                    'Next on ${weekdayNames[next.weekday - 1]}',
+                                },
+                                onChanged: () =>
+                                    PerfectDayPage.celebrate(context, ref),
+                                onEdit: () =>
+                                    HabitForm.open(context, habit: habit),
+                              ),
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _FirstHabit extends StatelessWidget {

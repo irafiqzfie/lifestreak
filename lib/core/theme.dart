@@ -26,7 +26,7 @@ class Palette extends ThemeExtension<Palette> {
   final Color ground, surface, inset, text, muted, line, ring;
   final Color button, onButton, selected, idle, idleInk, shadow;
 
-  /// A heatmap square before the first habit or after today.
+  /// A heatmap square before the first habit, after today or on a rest day.
   final Color blankDay;
 
   /// Heatmap shades, from nothing done to everything done. They get darker on

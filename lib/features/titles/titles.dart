@@ -69,6 +69,7 @@ int longestComeback(Progress progress) {
   var best = 0, run = 0, gap = 0;
   var before = false, back = false;
   for (var day = first; day <= progress.today; day += 1) {
+    if (progress.isRest(day)) continue;
     if (progress.doneOn(day) == 0) {
       gap++;
       run = 0;

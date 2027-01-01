@@ -24,7 +24,7 @@ extension type const Day(int number) {
   int get dayOfMonth => date.day;
 
   /// 1 for Monday through 7 for Sunday.
-  int get weekday => date.weekday;
+  int get weekday => (number + 3) % 7 + 1;
 
   Day operator +(int days) => Day(number + days);
   Day operator -(int days) => Day(number - days);

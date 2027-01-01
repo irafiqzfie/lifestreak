@@ -39,6 +39,11 @@ class DayPage extends ConsumerWidget {
                     habit: habit,
                     day: day,
                     done: state.isDone(habit.id, day),
+                    resting: habit.plan.counts(day)
+                        ? null
+                        : habit.plan.isPausedOn(day)
+                        ? 'Paused then'
+                        : 'Rest day',
                   ),
             ],
           ),

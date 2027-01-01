@@ -160,7 +160,7 @@ class _ChallengePageState extends ConsumerState<ChallengePage> {
     final habit =
         habits.where((h) => h.id == _habit).firstOrNull ?? habits.first;
     final id = _goal == Goal.habit ? habit.id : '';
-    final most = Challenge.most(progress, _goal, _length);
+    final most = Challenge.most(progress, _goal, id, _length);
     final target = (_target ?? Challenge.suggest(progress, _goal, id, _length))
         .clamp(1, most);
     final before = Challenge.countIn(
