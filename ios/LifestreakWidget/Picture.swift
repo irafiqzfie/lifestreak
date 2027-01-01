@@ -17,6 +17,9 @@ struct Picture: Codable {
   let sunday: Bool
   let ramp: [Int]
 
+  /// The shades on a dark ground. Missing until the app was opened once.
+  var darkRamp: [Int]? = nil
+
   /// The streak that ended the day before `day`.
   let before: Int
 

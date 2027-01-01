@@ -17,10 +17,21 @@ class Palette extends ThemeExtension<Palette> {
     required this.idle,
     required this.idleInk,
     required this.shadow,
+    required this.blankDay,
+    required this.greens,
+    required this.redToGreens,
+    required this.blues,
   });
 
   final Color ground, surface, inset, text, muted, line, ring;
   final Color button, onButton, selected, idle, idleInk, shadow;
+
+  /// A heatmap square before the first habit or after today.
+  final Color blankDay;
+
+  /// Heatmap shades, from nothing done to everything done. They get darker on
+  /// a light card and brighter on a dark one. A friend's days are blue.
+  final List<Color> greens, redToGreens, blues;
 
   static const green = Color(0xFF22CC6B);
   static const deepGreen = Color(0xFF0B6B3A);
@@ -41,6 +52,10 @@ class Palette extends ThemeExtension<Palette> {
     idle: Color(0xFFDFE4E0),
     idleInk: Color(0xFF6A7376),
     shadow: Color(0x2914201A),
+    blankDay: Color(0xFFF4F6F4),
+    greens: greenRamp,
+    redToGreens: _redToGreenRamp,
+    blues: _blueRamp,
   );
 
   static const dark = Palette(
@@ -57,6 +72,10 @@ class Palette extends ThemeExtension<Palette> {
     idle: Color(0xFF454C52),
     idleInk: Color(0xFFC3C9CD),
     shadow: Color(0x47000000),
+    blankDay: Color(0xFF343A3E),
+    greens: _greenOnDark,
+    redToGreens: _redToGreenOnDark,
+    blues: _blueOnDark,
   );
 
   static Palette of(BuildContext context) =>
@@ -69,6 +88,9 @@ class Palette extends ThemeExtension<Palette> {
   Palette lerp(Palette? other, double t) {
     if (other == null) return this;
     Color mix(Color a, Color b) => Color.lerp(a, b, t)!;
+    List<Color> mixAll(List<Color> a, List<Color> b) => [
+      for (final (i, colour) in a.indexed) mix(colour, b[i]),
+    ];
     return Palette(
       ground: mix(ground, other.ground),
       surface: mix(surface, other.surface),
@@ -83,6 +105,10 @@ class Palette extends ThemeExtension<Palette> {
       idle: mix(idle, other.idle),
       idleInk: mix(idleInk, other.idleInk),
       shadow: mix(shadow, other.shadow),
+      blankDay: mix(blankDay, other.blankDay),
+      greens: mixAll(greens, other.greens),
+      redToGreens: mixAll(redToGreens, other.redToGreens),
+      blues: mixAll(blues, other.blues),
     );
   }
 }
@@ -190,21 +216,34 @@ TimePickerThemeData _timePicker(Palette p) {
   );
 }
 
-/// Heatmap shades, from nothing done to everything done.
+/// The green shades for a light card, also used in the app's picture.
 const greenRamp = [
   Color(0xFFE4E8E5), Color(0xFFCDF3D8), Color(0xFF97E7B0), Color(0xFF4FD380), //
   Color(0xFF1DB05D), Color(0xFF0E8145), Color(0xFF07502B),
 ];
-const redToGreenRamp = [
+const _redToGreenRamp = [
   Color(0xFFD63B41), Color(0xFFFFE9A8), Color(0xFFFFDD7A), Color(0xFFFBCB45), //
   Color(0xFFF2B61C), Color(0xFF4CC970), Color(0xFF0E8145),
 ];
 
+const _greenOnDark = [
+  Color(0xFF23282B), Color(0xFF2C6B49), Color(0xFF278352), Color(0xFF239C5B), //
+  Color(0xFF22B865), Color(0xFF45DB86), Color(0xFF9BF5BF),
+];
+const _redToGreenOnDark = [
+  Color(0xFFCF484E), Color(0xFF8F6E22), Color(0xFFB38A25), Color(0xFFD8A92D), //
+  Color(0xFFFACD4B), Color(0xFF2DBB69), Color(0xFF9BF5BF),
+];
+
 /// A friend's days are blue, to tell them from mine.
 const friendBlue = Color(0xFF66B7E8);
-const blueRamp = [
+const _blueRamp = [
   Color(0xFFE4E8E5), Color(0xFFD3EBFB), Color(0xFFA5D7F7), friendBlue, //
   Color(0xFF3192CB), Color(0xFF176A9B), Color(0xFF0B4468),
+];
+const _blueOnDark = [
+  Color(0xFF23282B), Color(0xFF2A5A78), Color(0xFF2C7099), Color(0xFF3389BA), //
+  Color(0xFF48A6DB), Color(0xFF7CC6F1), Color(0xFFBFE6FD),
 ];
 
 /// Which shade a day gets. Any progress is visible, and only a full day gets

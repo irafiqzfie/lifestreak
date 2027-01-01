@@ -156,7 +156,7 @@ class _TogetherPageState extends ConsumerState<TogetherPage> with Attempts {
                       padding: const EdgeInsets.only(left: 10),
                       child: Row(
                         children: [
-                          _Dot(greenRamp[shade], size: 13),
+                          _Dot(p.greens[shade], size: 13),
                           const SizedBox(width: 6),
                           Muted(label),
                         ],
@@ -180,8 +180,8 @@ class _TogetherPageState extends ConsumerState<TogetherPage> with Attempts {
                           .where((who) => shared.any((h) => h.doneBy(who, day)))
                           .length) {
                         0 => p.idle,
-                        1 => greenRamp[2],
-                        _ => greenRamp[5],
+                        1 => p.greens[2],
+                        _ => p.greens[5],
                       }),
                   ],
                 ),

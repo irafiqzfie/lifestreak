@@ -258,9 +258,7 @@ class _FirstStepsState extends ConsumerState<FirstSteps> {
           ),
         ),
         const SizedBox(height: 14),
-        // White in both looks, like the heatmap itself.
         Panel(
-          color: Colors.white,
           child: ExcludeSemantics(
             child: _MonthAhead(on: _tried, habits: _picked.length),
           ),
@@ -272,9 +270,9 @@ class _FirstStepsState extends ConsumerState<FirstSteps> {
             liveRegion: true,
             child: Text(
               _tried
-                  ? 'Each day gets a square, and the more you do, the darker '
-                        'it is. A month could look like this. Swipe left from '
-                        'Today to see yours.'
+                  ? 'Each day gets a square, and the more you do, the '
+                        'stronger its colour. A month could look like this. Swipe '
+                        'left from Today to see yours.'
                   : 'Your days will fill this grid, one square at a time.',
               textAlign: TextAlign.center,
             ),
@@ -483,15 +481,18 @@ class _MonthAhead extends StatelessWidget {
     duration: motion(context, on ? Pace.grow * 3 : Pace.quick),
     builder: (context, t, _) => AspectRatio(
       aspectRatio: 10 / 3,
-      child: CustomPaint(painter: _MonthPainter(t, habits)),
+      child: CustomPaint(
+        painter: _MonthPainter(t, habits, Palette.of(context).greens),
+      ),
     ),
   );
 }
 
 class _MonthPainter extends CustomPainter {
-  const _MonthPainter(this.t, this.habits);
+  const _MonthPainter(this.t, this.habits, this.ramp);
   final double t;
   final int habits;
+  final List<Color> ramp;
 
   /// How much of each day gets done, in tenths.
   static const _days = [
@@ -522,15 +523,16 @@ class _MonthPainter extends CustomPainter {
         ),
         Paint()..color = colour,
       );
-      square(1, greenRamp[0]);
+      square(1, ramp[0]);
       final done = (tenths / 10 * habits).round();
       // Today first, a short rest, then the days after it.
       final start = i == 0 ? 0.0 : .3 + .5 * i / _days.length;
       final up = Pace.bounce.transform(((t - start) / .2).clamp(0, 1));
-      if (done > 0 && up > 0) square(up, greenRamp[shadeFor(done, habits)]);
+      if (done > 0 && up > 0) square(up, ramp[shadeFor(done, habits)]);
     }
   }
 
   @override
-  bool shouldRepaint(_MonthPainter old) => old.t != t || old.habits != habits;
+  bool shouldRepaint(_MonthPainter old) =>
+      old.t != t || old.habits != habits || old.ramp != ramp;
 }
