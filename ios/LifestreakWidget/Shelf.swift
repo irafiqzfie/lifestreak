@@ -21,8 +21,8 @@ enum Shelf {
   }
 
   /// Today's reminders, put aside once every habit is done.
-  static var reminders: Data? {
-    get { store?.data(forKey: "reminders") }
+  static var reminders: [Data]? {
+    get { store?.array(forKey: "reminders") as? [Data] }
     set { store?.set(newValue, forKey: "reminders") }
   }
 }

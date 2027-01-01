@@ -15,9 +15,10 @@ struct Look {
   static let light = Look(
     ground: .white, text: ink, muted: Color(hex: 0x5F676A), ring: Color(hex: 0xA9B2AD),
     idle: Color(hex: 0xDFE4E0), idleInk: Color(hex: 0x6A7376))
+  // Lighter greys than in the app, as iOS brightens a dark widget's ground.
   static let dark = Look(
     ground: Color(hex: 0x3A4045), text: .white, muted: Color(hex: 0xC3C9CD),
-    ring: Color(hex: 0x8A9399), idle: Color(hex: 0x50575D), idleInk: Color(hex: 0xC3C9CD))
+    ring: Color(hex: 0xA3ABB0), idle: Color(hex: 0x747D83), idleInk: Color(hex: 0xC3C9CD))
   static let plain = Look(
     ground: .clear, text: .white, muted: .white.opacity(0.7), ring: .white.opacity(0.6),
     idle: .white.opacity(0.25), idleInk: .white, oneColour: true)
