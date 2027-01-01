@@ -67,7 +67,8 @@ typedef Snooze = ({String habit, String day});
 /// One person's tap on one day. The later one counts.
 typedef Tick = ({bool done, String at});
 
-/// A habit two friends do together. Either one's tick counts for both.
+/// A habit two friends do together. Either one's tick counts for both, unless
+/// they chose to each tick their own.
 @immutable
 class SharedHabit {
   const SharedHabit({
@@ -79,6 +80,7 @@ class SharedHabit {
     required this.joined,
     required this.changedAt,
     this.leftBy = '',
+    this.switched = const [],
     this.ticks = const {},
   });
 
@@ -90,11 +92,33 @@ class SharedHabit {
   /// Whoever left first. The other person keeps it as their own.
   final String leftBy;
 
+  /// The days on which the way of counting changed, oldest first. A shared
+  /// habit starts with one tick for both, and each of these days switches
+  /// between that and everyone ticking their own. Earlier days keep counting
+  /// as they did.
+  final List<Day> switched;
+
   /// For each day, everyone's last tap.
   final Map<Day, Map<String, Tick>> ticks;
 
   bool doneBy(String person, Day day) => ticks[day]?[person]?.done ?? false;
   bool isDone(Day day) => ticks[day]?.values.any((tick) => tick.done) ?? false;
+
+  /// Whether everyone ticks their own on [day].
+  bool isApart(Day day) => switched.where((from) => from <= day).length.isOdd;
+
+  /// Whether [day] counts as done for [person].
+  bool countsFor(String person, Day day) =>
+      isApart(day) ? doneBy(person, day) : isDone(day);
+
+  /// Changes the way of counting from [today] on.
+  SharedHabit switchedOn(Day today) => copyWith(
+    // Back and forth on one day leaves at most two, and never none: saving
+    // without any would leave the account's as they are.
+    switched: switched.length > 1 && switched[switched.length - 2] == today
+        ? switched.sublist(0, switched.length - 1)
+        : [...switched, today],
+  );
 
   /// The days that count for [person], who may have joined later.
   Set<Day> daysFor(String person) {
@@ -102,7 +126,7 @@ class SharedHabit {
     return {
       if (start != null)
         for (final day in ticks.keys)
-          if (start <= day && isDone(day)) day,
+          if (start <= day && countsFor(person, day)) day,
     };
   }
 
@@ -112,6 +136,7 @@ class SharedHabit {
     String? changedAt,
     String? leftBy,
     Map<String, Day>? joined,
+    List<Day>? switched,
     Map<Day, Map<String, Tick>>? ticks,
   }) => SharedHabit(
     id: id,
@@ -122,6 +147,7 @@ class SharedHabit {
     changedAt: changedAt ?? this.changedAt,
     leftBy: leftBy ?? this.leftBy,
     joined: joined ?? this.joined,
+    switched: switched ?? this.switched,
     ticks: ticks ?? this.ticks,
   );
 
@@ -142,6 +168,7 @@ class SharedHabit {
     return copyWith(
       name: newer.name,
       icon: newer.icon,
+      switched: newer.switched,
       changedAt: newer.changedAt,
       leftBy: other.leftBy.isEmpty ? leftBy : other.leftBy,
       joined: {...joined, ...other.joined},
@@ -196,6 +223,10 @@ class SharedHabit {
           for (final MapEntry(:key, :value) in joined.entries)
             if (Day.tryParse('$value') case final day?) '$key': day,
         },
+        switched: switch (habit['switched']) {
+          final List days => [for (final day in days) ?Day.tryParse('$day')],
+          _ => const [],
+        },
         ticks: ticks,
       );
     }
@@ -212,6 +243,8 @@ class SharedHabit {
     },
     'left_by': leftBy,
     'changed_at': changedAt,
+    // Left out until it's used, which earlier versions never do.
+    if (switched.isNotEmpty) 'switched': [for (final day in switched) day.key],
   };
 
   Set<int> get _years => {for (final day in ticks.keys) day.year};

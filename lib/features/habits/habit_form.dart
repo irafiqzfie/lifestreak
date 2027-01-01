@@ -61,6 +61,9 @@ class _HabitFormState extends ConsumerState<HabitForm> {
   late String? _pair = widget.friend?.pair;
   late int _days = widget.habit?.plan.days ?? HabitPlan.all;
   late TimeOfDay? _remind = ref.read(habitRemindersProvider)[widget.habit?.id];
+
+  /// Whether we each tick our own. Null until picked.
+  bool? _apart;
   bool _deleting = false, _refused = false;
   int _refusals = 0;
   final _question = GlobalKey();
@@ -106,16 +109,28 @@ class _HabitFormState extends ConsumerState<HabitForm> {
       }
       await marks.setPlan(habit.id, plan);
       if (habit.partner != null) {
-        await friends.edit(habit.id, name: name, icon: _icon);
+        await friends.edit(habit.id, name: name, icon: _icon, apart: _apart);
         id = habit.id;
       } else if (friend != null) {
-        id = await friends.shareMine(friend, habit, name: name, icon: _icon);
+        id = await friends.shareMine(
+          friend,
+          habit,
+          name: name,
+          icon: _icon,
+          apart: _apart ?? false,
+        );
       } else {
         await habits.edit(habit.id, name: name, icon: _icon);
         id = habit.id;
       }
     } else if (friend != null) {
-      id = await friends.share(friend, name: name, icon: _icon, days: _days);
+      id = await friends.share(
+        friend,
+        name: name,
+        icon: _icon,
+        days: _days,
+        apart: _apart ?? false,
+      );
     } else {
       id = await habits.add(name: name, icon: _icon, days: _days);
     }
@@ -336,6 +351,59 @@ class _HabitFormState extends ConsumerState<HabitForm> {
     );
   }
 
+  /// Whether one tick counts for both, or we each tick our own. [before] is how
+  /// a habit that is already shared counts today.
+  Widget _counting(String partner, {bool? before}) {
+    final apart = _apart ?? before ?? false;
+    Widget choice(String text, bool value) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Press(
+        label: text,
+        selected: apart == value,
+        onTap: () {
+          if (apart != value) Feel.choose();
+          setState(() => _apart = value);
+        },
+        child: ChoiceEdge(
+          on: apart == value,
+          radius: 24,
+          minHeight: 56,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            heightFactor: 1,
+            child: Text(
+              text,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('How does it count?'),
+        choice('One tick counts for both', false),
+        choice('We each tick our own', true),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: Muted(
+            [
+              apart
+                  ? 'You and $partner see each other’s ticks, and each score '
+                        'only your own.'
+                  : 'Either of you can tick it, and you both score.',
+              if (before != null && apart != before)
+                'This changes for both of you from today. Earlier days stay '
+                    'as they are.',
+            ].join(' '),
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Asks at the bottom of the page, and brings the whole question into sight.
   Future<void> _askToDelete() async {
     setState(() => _deleting = true);
@@ -500,6 +568,12 @@ class _HabitFormState extends ConsumerState<HabitForm> {
             _reminder(),
           ],
         ],
+        if (widget.habit?.partner case final partner?)
+          if (friends.shared[widget.habit!.id] case final shared?)
+            _counting(
+              partner,
+              before: shared.isApart(ref.watch(todayProvider)),
+            ),
         if (widget.habit?.partner == null &&
             friends.active &&
             friends.accepted.isNotEmpty) ...[
@@ -522,13 +596,17 @@ class _HabitFormState extends ConsumerState<HabitForm> {
                 .firstOrNull) {
               null => null,
               final friend => Padding(
-                padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
-                child: Muted(
-                  isNew
-                      ? 'Either of you can tick it, and it counts for both.'
-                      : '${friends.nameOf(friend)} will be asked to join, and '
-                            'can see its name and the days you did it. After '
-                            'that, either of you can tick it for both.',
+                padding: EdgeInsets.only(top: isNew ? 0 : 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!isNew)
+                      Muted(
+                        '${friends.nameOf(friend)} will be asked to join, and '
+                        'can see its name and the days you did it.',
+                      ),
+                    _counting(friends.nameOf(friend)),
+                  ],
                 ),
               ),
             },

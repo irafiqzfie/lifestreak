@@ -568,6 +568,110 @@ void main() {
     expect([ana.done('Walk'), ben.done('Walk')], everyElement(isFalse));
   });
 
+  test('we can each tick our own, from the day one of us picks it', () async {
+    final (ana, ben) = await sharing();
+    int score(Phone phone, Day day) =>
+        phone.box.read(progressProvider).doneOn(day);
+    Future<void> change({required bool apart}) async {
+      now = now.add(const Duration(seconds: 1));
+      await ana.friends.edit(
+        ana.id('Walk'),
+        name: 'Walk',
+        icon: 'walk',
+        apart: apart,
+      );
+      await ana.settle();
+      await ben.settle();
+    }
+
+    await ana.tap('Walk');
+    await ben.settle();
+    now = now.add(const Duration(days: 1));
+    for (final phone in [ana, ben]) {
+      phone.box.read(todayProvider.notifier).refresh();
+    }
+    await change(apart: true);
+    final next = today + 1;
+    await ana.tap('Walk', next);
+    await ben.settle();
+    // The day before still counts for both.
+    expect([score(ana, today), score(ben, today)], [1, 1]);
+    expect([score(ana, next), score(ben, next)], [1, 0]);
+    expect(ben.state.mine.single.doneBy('ana', next), isTrue);
+    expect(ben.widget.picture['habits'][0]['friends'], isFalse);
+
+    // Undoing leaves the friend's tick alone, without asking.
+    await ben.tap('Walk', next);
+    await ana.settle();
+    expect(ana.friends.needsAsking(ana.id('Walk'), next), isFalse);
+    await ana.tap('Walk', next);
+    await ben.settle();
+    expect([score(ana, next), score(ben, next)], [0, 1]);
+
+    // Changing my mind on the same day, more than once.
+    for (final apart in [false, true, false]) {
+      await change(apart: apart);
+      expect([score(ana, next), score(ben, next)], [apart ? 0 : 1, 1]);
+    }
+    expect(cloud.habits.values.single.switched, [next, next]);
+    await change(apart: true);
+
+    // A copy keeps only what counted for whoever has it.
+    final reopened = Phone(cloud, store: ana.store);
+    expect(reopened.state.mine.single.isApart(next), isTrue);
+    await ben.friends.leave(ben.id('Walk'));
+    await ben.settle();
+    await ana.settle();
+    expect(ana.own, ['Walk']);
+    expect([ana.done('Walk'), ana.done('Walk', next)], [true, false]);
+  });
+
+  test('a habit can start with each ticking their own', () async {
+    final (ana, ben) = await pair();
+    await ana.box.read(habitsProvider.notifier).add(name: 'Read', icon: 'book');
+    await ana.friends.shareMine(
+      ana.state.accepted.single,
+      ana.box.read(habitsProvider).habits.single,
+      name: 'Read',
+      icon: 'book',
+      apart: true,
+    );
+    await ana.friends.share(
+      ana.state.accepted.single,
+      name: 'Walk',
+      icon: 'walk',
+      apart: true,
+    );
+    await ana.settle();
+    await ben.settle();
+    for (final habit in ben.state.offered.toList()) {
+      await ben.friends.join(habit.id);
+    }
+    await ben.settle();
+    await ana.settle();
+    await ana.tap('Read');
+    await ben.tap('Walk');
+    await ana.settle();
+    await ben.settle();
+    expect([ana.done('Read'), ana.done('Walk')], [true, false]);
+    expect([ben.done('Read'), ben.done('Walk')], [false, true]);
+  });
+
+  test('a habit shared before this choice stays as it was', () {
+    final old = SharedHabit(
+      id: 'x',
+      pair: 'a_b',
+      name: 'Walk',
+      icon: 'walk',
+      madeBy: 'a',
+      joined: {'a': today, 'b': today},
+      changedAt: '1',
+    );
+    expect(old.habitJson().containsKey('switched'), isFalse);
+    final read = SharedHabit.fromJson('a_b', old.habitJson(), const [])!;
+    expect(read.isApart(today + 100), isFalse);
+  });
+
   test('taking back only my own tick leaves the friend’s', () async {
     final (ana, ben) = await sharing();
     await ana.tap('Walk');
@@ -990,6 +1094,34 @@ void main() {
       expect(cloud.pairs['ana_ben']!('ben').snoozeFrom?.habit, 's_1');
     });
 
+    testWidgets('pick that we each tick our own', (tester) async {
+      ben(shares: true, ticked: true);
+      await open(tester, as: 'ana');
+      await tester.longPress(find.text('Walk'));
+      await tester.pumpAndSettle();
+      await tap(tester, label('We each tick our own'));
+      expect(find.textContaining('Earlier days stay as they are'), findsOne);
+      await tap(tester, find.text('Save'));
+      expect(cloud.habits['s_1']!.switched, [today]);
+      expect(find.text('Done by Ben, your turn'), findsOne);
+      await tap(tester, label('Friends'));
+      final row = label('Walk today. You: not done. Ben: done');
+      await tester.scrollUntilVisible(
+        row,
+        100,
+        scrollable: find.byType(Scrollable).hitTestable().last,
+      );
+      await tap(tester, find.text('Open shared habits'));
+      expect(find.text('Done by Ben, not by you'), findsOne);
+      // Ben is done, so there is nothing to remind them of.
+      expect(find.text('Snooze Ben'), findsNothing);
+      await tap(tester, find.text('Walk'));
+      expect(find.text('Done by Ben and you'), findsOne);
+      await tap(tester, find.text('Walk'));
+      expect(cloud.habits['s_1']!.doneBy('ben', today), isTrue);
+      expect(cloud.habits['s_1']!.doneBy('ana', today), isFalse);
+    });
+
     testWidgets('make a shared habit, then stop sharing it', (tester) async {
       ben();
       await open(tester, as: 'ana');
@@ -1035,6 +1167,7 @@ void main() {
           id: 's_2',
           pair: 'ana_ben',
           name: 'A habit with quite a long name, forty l',
+          switched: [today - 1],
           icon: 'pot',
           madeBy: 'ben',
           joined: {'ben': today},
@@ -1051,6 +1184,7 @@ void main() {
         await tap(tester, find.text('Join'));
         await tap(tester, find.text('Open shared habits'));
         await tap(tester, find.text('Share another habit'));
+        await tap(tester, label('We each tick our own'));
         await back(tester);
         await back(tester);
         await tester.drag(
