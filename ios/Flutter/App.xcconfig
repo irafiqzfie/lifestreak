@@ -1,0 +1,7 @@
+// The app's name for Apple. The widget and the storage they share are named
+// after it.
+LIFESTREAK_ID = app.lifestreak.my
+
+// A copy for your own iPhone: put another LIFESTREAK_ID and your
+// DEVELOPMENT_TEAM in Own.xcconfig, which git leaves alone.
+#include? "Own.xcconfig"

@@ -11,12 +11,15 @@ import 'package:lifestreak/features/friends/friend_challenge.dart';
 import 'package:lifestreak/features/friends/friends_controller.dart';
 import 'package:lifestreak/features/friends/friends_remote.dart';
 import 'package:lifestreak/features/habits/habits_controller.dart';
+import 'package:lifestreak/features/home_widget/widget_controller.dart';
+import 'package:lifestreak/features/home_widget/widget_service.dart';
 import 'package:lifestreak/features/pro/shop.dart';
 import 'package:lifestreak/features/sync/sync_controller.dart';
 import 'package:lifestreak/features/sync/sync_remote.dart';
 import 'package:lifestreak/main.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'home_widget_test.dart' show FakeWidget;
 import 'sync_test.dart' show Accounts, FakeCloud;
 
 final today = Day.of(2026, 12, 25);
@@ -206,10 +209,12 @@ class Phone {
         accountServiceProvider.overrideWithValue(accounts),
         syncRemoteProvider.overrideWithValue(own ?? FakeCloud()),
         friendsRemoteProvider.overrideWithValue(cloud),
+        widgetServiceProvider.overrideWithValue(widget),
       ],
     );
     addTearDown(box.dispose);
     box
+      ..listen(widgetUpdaterProvider, (_, _) {})
       ..listen(syncProvider, (_, _) {})
       ..listen(friendsPublisherProvider, (_, _) {})
       ..listen(allHabitsProvider, (_, _) {});
@@ -217,6 +222,7 @@ class Phone {
   final FakeFriends cloud;
   final Store store;
   final accounts = Accounts();
+  final widget = FakeWidget();
   late final ProviderContainer box;
 
   FriendsController get friends => box.read(friendsProvider.notifier);
@@ -379,6 +385,38 @@ void main() {
     expect(ben.done('Walk'), isTrue);
     expect(ben.box.read(progressProvider).doneOn(today), 1);
     expect(ben.own, isEmpty);
+  });
+
+  test('a shared habit can be ticked on the widget, not undone for a '
+      'friend', () async {
+    final (ana, ben) = await sharing();
+    Future<void> comeBack() async {
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        TestWidgetsFlutterBinding.instance.handleAppLifecycleStateChanged(
+          state,
+        );
+      }
+      await ana.settle();
+      await ben.settle();
+    }
+
+    ana.widget.tap(ana.id('Walk'), true, today);
+    await comeBack();
+    expect(ana.done('Walk'), isTrue);
+    expect(ben.done('Walk'), isTrue);
+    expect(ana.widget.picture['habits'][0]['friends'], isFalse);
+    expect(ben.widget.picture['habits'][0]['friends'], isTrue);
+
+    await ben.tap('Walk');
+    now = now.add(const Duration(seconds: 1));
+    ana.widget.tap(ana.id('Walk'), false, today);
+    await comeBack();
+    expect(ana.done('Walk'), isTrue);
+    expect(ben.done('Walk'), isTrue);
+    expect(ana.widget.waiting, isEmpty);
   });
 
   test('a habit of my own can be shared, and keeps its history', () async {
