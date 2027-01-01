@@ -39,15 +39,19 @@ enum Reminders {
         return Calendar.current.isDateInToday(next)
       }
       if today.isEmpty { return }
-      Shelf.reminders = try? NSKeyedArchiver.archivedData(
-        withRootObject: today, requiringSecureCoding: true)
+      // One by one: iOS crashes on reading back a list of them.
+      Shelf.reminders = today.compactMap {
+        try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: true)
+      }
       centre.removePendingNotificationRequests(withIdentifiers: today.map(\.identifier))
     } else if let saved = Shelf.reminders {
       // Undone again. A time that has passed by now simply never comes.
       Shelf.reminders = nil
-      let requests = try? NSKeyedUnarchiver.unarchivedArrayOfObjects(
-        ofClass: UNNotificationRequest.self, from: saved)
-      for request in requests ?? [] { try? await centre.add(request) }
+      for data in saved {
+        let request = try? NSKeyedUnarchiver.unarchivedObject(
+          ofClass: UNNotificationRequest.self, from: data)
+        if let request { try? await centre.add(request) }
+      }
     }
   }
 }

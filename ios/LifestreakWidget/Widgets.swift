@@ -144,12 +144,17 @@ struct Dial: View {
       }
     }
     .aspectRatio(RingPiece.shape, contentMode: .fit)
-    .overlay(alignment: .bottom) {
+    .overlay {
       if !view.habits.isEmpty {
-        VStack(spacing: -1) {
-          Text("\(view.done)").font(.display(30)).foregroundStyle(look.text)
-            .contentTransition(.numericText())
-          Text("of \(view.habits.count)").font(.words(12)).foregroundStyle(look.muted)
+        // Sized by the ring, so the number stays clear of it on every widget.
+        GeometryReader { ring in
+          VStack(spacing: -1) {
+            Text("\(view.done)").font(.display(ring.size.width * 0.19)).foregroundStyle(look.text)
+              .contentTransition(.numericText())
+            Text("of \(view.habits.count)").font(.words(max(10.5, ring.size.width * 0.08)))
+              .foregroundStyle(look.muted)
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
         }
       }
     }
@@ -203,7 +208,8 @@ struct HabitList: View {
         }
       }
     }
-    .frame(maxHeight: .infinity)
+    // A few habits stay together: under the ring, or beside its middle.
+    .frame(maxHeight: .infinity, alignment: room > 4 ? .top : .center)
   }
 }
 
@@ -243,7 +249,7 @@ struct HabitLine: View {
       .frame(width: 25, height: 25)
       .widgetAccentable(done)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .frame(maxWidth: .infinity, maxHeight: 48)
     .contentShape(Rectangle())
   }
 }
