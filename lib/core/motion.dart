@@ -8,6 +8,7 @@
 /// | Take a mark back            | the same, quick and flat | [Marked]       |
 /// | Choose one of several       | the highlight slides     | `Choices`      |
 /// | Something comes or goes     | unfolds, folds away      | [Reveal]       |
+/// | Something changes place     | glides to its new place  | [LiveColumn]   |
 /// | One thing replaces another  | cross-fades in place     | [Swap]         |
 /// | A number or word changes    | rolls up or down         | [Rolling]      |
 /// | Progress is shown           | grows from nothing       | [Grow]         |
@@ -19,6 +20,7 @@ library;
 import 'dart:math' as math;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -240,8 +242,8 @@ class _Out extends StatelessWidget {
   );
 }
 
-/// A column whose rows unfold when they're added and fold away when they're
-/// removed. Every row needs a key.
+/// A column whose rows unfold when they're added, fold away when they're
+/// removed and glide when their order changes. Every row needs a key.
 class LiveColumn extends StatefulWidget {
   const LiveColumn({super.key, required this.children, this.wait = 0});
   final List<Widget> children;
@@ -253,7 +255,20 @@ class LiveColumn extends StatefulWidget {
   State<LiveColumn> createState() => _LiveColumnState();
 }
 
-class _LiveColumnState extends State<LiveColumn> {
+class _LiveColumnState extends State<LiveColumn>
+    with SingleTickerProviderStateMixin {
+  late final _glide = AnimationController(vsync: this, value: 1);
+
+  /// How far each row was from its new place when the order last changed.
+  var _from = <Key, double>{};
+
+  /// The rows that pass the others. They fade on the way, so that no words are
+  /// read through each other.
+  var _passing = <Key>{};
+
+  double _shift(Key key) =>
+      (_from[key] ?? 0) * (1 - Pace.glide.transform(_glide.value));
+
   late var _rows = <Key, Widget?>{for (final w in widget.children) w.key!: w};
   late final _first = {..._rows.keys};
 
@@ -270,22 +285,77 @@ class _LiveColumnState extends State<LiveColumn> {
       }
       above = key;
     }
+    _move(order);
     _rows = {for (final key in order) key: now[key]};
+  }
+
+  /// Starts every row from where it's seen now, if [order] is a new one.
+  void _move(List<Key> order) {
+    final both = [
+      for (final key in order)
+        if (_rows.containsKey(key)) key,
+    ];
+    if (listEquals(both, [..._rows.keys])) return;
+    final column = context.findRenderObject();
+    if (column is! RenderFlex || !column.hasSize) return;
+    final tops = <Key, double>{}, heights = <Key, double>{};
+    var box = column.firstChild;
+    for (final key in _rows.keys) {
+      if (box == null) return;
+      tops[key] = (box.parentData! as FlexParentData).offset.dy + _shift(key);
+      heights[key] = box.size.height;
+      box = column.childAfter(box);
+    }
+    _from = {};
+    var top = 0.0;
+    for (final key in both) {
+      _from[key] = tops[key]! - top;
+      top += heights[key]!;
+    }
+    final down = {...both.where((key) => _from[key]! < 0)};
+    final up = {...both.where((key) => _from[key]! > 0)};
+    _passing = down.length <= up.length ? down : up;
+    final time = motion(context, Pace.mark);
+    if (time == Duration.zero) {
+      _glide.value = 1;
+    } else {
+      _glide
+        ..duration = time
+        ..forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _glide.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => Column(
     children: [
       for (final MapEntry(:key, value: row) in _rows.entries)
-        Reveal(
+        AnimatedBuilder(
           key: key,
-          appear: !_first.contains(key),
-          wait: widget.wait,
-          onGone: () => setState(() {
-            _rows.remove(key);
-            _first.remove(key);
-          }),
-          child: row,
+          animation: _glide,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, _shift(key)),
+            child: Opacity(
+              opacity: _passing.contains(key)
+                  ? 1 - .95 * math.sin(math.pi * _glide.value)
+                  : 1,
+              child: child,
+            ),
+          ),
+          child: Reveal(
+            appear: !_first.contains(key),
+            wait: widget.wait,
+            onGone: () => setState(() {
+              _rows.remove(key);
+              _first.remove(key);
+            }),
+            child: row,
+          ),
         ),
     ],
   );

@@ -15,6 +15,7 @@
 - Statistics, challenges alone or with a friend, titles, and exporting to a spreadsheet
 - Home Screen widgets for iPhone: Today, with habits to tick, and Heatmap
 - Heatmaps follow the dark look, with colours made for it, and swap between green and red to green with a button
+- Finished habits move to the end of Today and step back
 - Privacy Policy and Terms rewritten to match the app
 - Help page, Privacy Policy and Terms as web pages
 - Made for iPhone; on an iPad it opens as an iPhone app

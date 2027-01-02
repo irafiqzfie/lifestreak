@@ -18,7 +18,7 @@ Needs Flutter 3.50.4 or newer. `flutter build web --dart-define=PREVIEW=true` ma
 - **Today:** one tap marks a habit done, a second tap undoes it. Hold a habit to edit it.
 - **Days that count:** a habit counts every day, or on the days of the week picked for it. Other days are rest days: they never break a streak, lower a score or spoil a perfect day, and the heatmap leaves them blank when nothing was planned. Doing a habit on its rest day counts as usual. Changed days hold from today on.
 - **Pausing:** a paused habit counts on no day until it's started again. Its history stays and its streak waits. It still counts as one of the 3 free habits.
-- **Order:** drag habits into your own order, from Arrange on Today or from Settings.
+- **Order:** drag habits into your own order, from Arrange on Today or from Settings. On Today, finished habits move to the end and are muted, a second after the last tap. Unticked ones go back to their place, and each day starts in your own order.
 - **Heatmap:** last 90 days, week, month, quarter and year, in green or red to green, with a button on the card to swap. Pick a past day and use the pen to correct it.
 - **Streaks:** per habit and per day, with bronze, silver and gold at 7, 30 and 100 days.
 - **Rewards:** a full-screen moment once a day when every habit is done, a perfect week after seven of those, and a card on the day a streak badge is earned.
