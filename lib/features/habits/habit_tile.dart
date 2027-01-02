@@ -18,6 +18,7 @@ class HabitTile extends ConsumerStatefulWidget {
     required this.done,
     this.streak,
     this.resting,
+    this.quiet = false,
     this.onChanged,
     this.onEdit,
   });
@@ -30,6 +31,9 @@ class HabitTile extends ConsumerStatefulWidget {
 
   /// What to say instead while the habit rests, such as "Next on Monday".
   final String? resting;
+
+  /// See [HabitRow.quiet].
+  final bool quiet;
   final VoidCallback? onChanged, onEdit;
 
   @override
@@ -112,6 +116,7 @@ class _HabitTileState extends ConsumerState<HabitTile> {
       HabitRow(
         habit: widget.habit,
         done: widget.done,
+        quiet: widget.quiet,
         note: _note(),
         onTap: _tap,
         onEdit: widget.onEdit,

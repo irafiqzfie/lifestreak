@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -83,22 +86,33 @@ class TodayPage extends ConsumerWidget {
               ? const _DayOff()
               : Panel(
                   padding: const EdgeInsets.fromLTRB(18, 5, 14, 5),
-                  child: LiveColumn(
-                    // The form closes first, so the change is seen.
-                    wait: 260,
-                    children: [
+                  child: _TodayList(
+                    day: today,
+                    ids: [for (final habit in habits) habit.id],
+                    done: {
                       for (final (i, habit) in habits.indexed)
-                        HabitTile(
-                          key: ValueKey(habit.id),
-                          habit: habit,
-                          day: today,
-                          done: done[i],
-                          streak: progress.habitStreak(habit.id),
-                          onChanged: () =>
-                              PerfectDayPage.celebrate(context, ref),
-                          onEdit: () => HabitForm.open(context, habit: habit),
-                        ),
-                    ],
+                        if (done[i]) habit.id,
+                    },
+                    builder: (context, order, quiet) => LiveColumn(
+                      // The form closes first, so the change is seen.
+                      wait: 260,
+                      children: [
+                        for (final habit in order.map(
+                          (id) => habits.firstWhere((h) => h.id == id),
+                        ))
+                          HabitTile(
+                            key: ValueKey(habit.id),
+                            habit: habit,
+                            day: today,
+                            done: state.isDone(habit.id, today),
+                            quiet: quiet.contains(habit.id),
+                            streak: progress.habitStreak(habit.id),
+                            onChanged: () =>
+                                PerfectDayPage.celebrate(context, ref),
+                            onEdit: () => HabitForm.open(context, habit: habit),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
         ),
@@ -110,7 +124,7 @@ class TodayPage extends ConsumerWidget {
                   child: _Resting(habits: resting, today: today),
                 ),
         ),
-        // Below the list, so the habits never move under a finger.
+        // Below the list, so it never pushes the habits away under a finger.
         Swap(
           id: message ?? any,
           child: message != null
@@ -175,6 +189,105 @@ class TodayPage extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Keeps finished habits at the end of the list, the last one finished at the
+/// very end. The rest stay in the person's own order.
+///
+/// A habit only moves once the list has been left alone for a moment. Until
+/// then a slip is undone in the same place, and quick taps down the list all
+/// land on the right habit.
+class _TodayList extends StatefulWidget {
+  const _TodayList({
+    required this.day,
+    required this.ids,
+    required this.done,
+    required this.builder,
+  });
+  final Day day;
+
+  /// Today's habits in the person's own order, and the finished ones.
+  final List<String> ids;
+  final Set<String> done;
+
+  /// Gets the order to show, and the habits to mute.
+  final Widget Function(BuildContext, List<String> order, Set<String> quiet)
+  builder;
+
+  @override
+  State<_TodayList> createState() => _TodayListState();
+}
+
+class _TodayListState extends State<_TodayList> {
+  static const _moment = Duration(milliseconds: 1000);
+
+  /// The habits shown at the end.
+  late var _last = _finished(const []);
+  Timer? _timer;
+  int _fingers = 0;
+
+  /// The finished habits, those in [already] first and in that order.
+  List<String> _finished(List<String> already) => [
+    ...already.where(widget.done.contains),
+    for (final id in widget.ids)
+      if (widget.done.contains(id) && !already.contains(id)) id,
+  ];
+
+  @override
+  void didUpdateWidget(_TodayList old) {
+    super.didUpdateWidget(old);
+    final stayed = widget.ids.where(old.ids.contains);
+    if (widget.day != old.day ||
+        !listEquals([...stayed], [...old.ids.where(widget.ids.contains)])) {
+      // A new day, or a new order of their own: start afresh.
+      _timer?.cancel();
+      _last = _finished(const []);
+      return;
+    }
+    _last = [
+      ..._last.where(widget.ids.contains),
+      // Done on a rest day, so new here: straight to the end.
+      for (final id in widget.ids)
+        if (widget.done.contains(id) && !old.ids.contains(id)) id,
+    ];
+    if (!setEquals(widget.done, old.done)) _wait();
+  }
+
+  void _wait() {
+    _timer?.cancel();
+    if (_fingers == 0) _timer = Timer(_moment, _settle);
+  }
+
+  void _settle() {
+    final last = _finished(_last);
+    if (!listEquals(last, _last)) setState(() => _last = last);
+  }
+
+  void _lift(PointerEvent _) {
+    _fingers--;
+    _wait();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) {
+      _fingers++;
+      _timer?.cancel();
+    },
+    onPointerUp: _lift,
+    onPointerCancel: _lift,
+    child: widget.builder(context, [
+      for (final id in widget.ids)
+        if (!_last.contains(id)) id,
+      ..._last,
+    ], widget.done.intersection(_last.toSet())),
+  );
 }
 
 /// Shown for the rest of the day on which a badge is earned.
@@ -377,10 +490,14 @@ class HabitRow extends StatelessWidget {
     required this.done,
     required this.onTap,
     this.note,
+    this.quiet = false,
     this.onEdit,
   });
   final Habit habit;
   final bool done;
+
+  /// Steps back, so what is left to do stands out.
+  final bool quiet;
 
   /// The small line below the name.
   final String? note;
@@ -389,6 +506,16 @@ class HabitRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final palette = Palette.of(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: quiet ? 1 : 0),
+      duration: motion(context, Pace.mark),
+      builder: (context, back, _) =>
+          _row(context, Color.lerp(palette.text, palette.muted, back)!, back),
+    );
+  }
+
+  Widget _row(BuildContext context, Color colour, double back) {
     return Press(
       onTap: onTap,
       onLongPress: onEdit,
@@ -399,7 +526,7 @@ class HabitRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 60),
         child: Row(
           children: [
-            LineIcon(habitIcon(habit.icon), size: 25),
+            LineIcon(habitIcon(habit.icon), size: 25, color: colour),
             const SizedBox(width: 12),
             Expanded(
               child: Padding(
@@ -411,7 +538,8 @@ class HabitRow extends StatelessWidget {
                       habit.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
+                        color: colour,
                         fontSize: 17,
                         height: 1.25,
                         fontWeight: FontWeight.w700,
@@ -431,7 +559,10 @@ class HabitRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            TickCircle(done: done),
+            Opacity(
+              opacity: 1 - .5 * back,
+              child: TickCircle(done: done),
+            ),
           ],
         ),
       ),
